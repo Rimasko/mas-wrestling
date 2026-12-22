@@ -1,0 +1,16 @@
+{
+  "name": "mas-wrestling-game",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "build:single": "pnpm --filter web build:single",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "balance": "pnpm --filter bout balance",
+    "e2e": "pnpm --filter web e2e"
+  }
+}
