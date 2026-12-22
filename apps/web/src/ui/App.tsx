@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BoutState, EndReason, Level, MatchState } from 'bout'
+import { createMixer } from '../audio/mixer.ts'
+import type { Mixer } from '../audio/mixer.ts'
+import { createSoundtrack } from '../audio/soundtrack.ts'
+import type { Soundtrack } from '../audio/soundtrack.ts'
 import type { Game } from '../game.ts'
 import { bindKeyboard } from '../input/keyboard.ts'
 import { ARENAS } from '../scene/arenas/index.ts'
@@ -22,6 +26,10 @@ const savedArena = (): ArenaId => {
 const QUALITY_KEY = 'mas.quality'
 const savedQuality = (): Quality => {
   try { return localStorage.getItem(QUALITY_KEY) === 'low' ? 'low' : 'high' } catch { return 'high' }
+}
+const SOUND_KEY = 'mas.sound'
+const savedSound = (): boolean => {
+  try { return localStorage.getItem(SOUND_KEY) !== 'off' } catch { return true }
 }
 const PORTRAIT = '(orientation: portrait) and (max-width: 640px)'
 
@@ -47,21 +55,29 @@ interface MenuProps {
   setArena: (id: ArenaId) => void
   quality: Quality
   setQuality: (q: Quality) => void
+  sound: boolean
+  toggleSound: () => void
+  /** Щелчок кнопки. Боевые кнопки не щёлкают. */
+  click: () => void
 }
 
-function Menu({ game, level, arena, setArena, quality, setQuality }: MenuProps) {
+function SoundToggle({ sound, toggle }: { sound: boolean; toggle: () => void }) {
+  return <button className="toggle" {...tap(toggle)}>Звук: {sound ? 'включён' : 'выключен'}</button>
+}
+
+function Menu({ game, level, arena, setArena, quality, setQuality, sound, toggleSound, click }: MenuProps) {
   return (
     <div className="sheet menu">
       <h1>MAS</h1>
       <p className="lead">Перетяни соперника, вырви мас или сбей его с баланса. Начинай по команде «Чэ!». Бой до двух побед.</p>
       <div className="arenas" role="group" aria-label="Арена">
         {ARENAS.map(([id, label]) => (
-          <button key={id} aria-pressed={id === arena} onClick={() => setArena(id)}>{label}</button>
+          <button key={id} aria-pressed={id === arena} onClick={() => { setArena(id); click() }}>{label}</button>
         ))}
       </div>
       <div className="levels" role="group" aria-label="Соперник">
         {LEVELS.map(([id, label]) => (
-          <button key={id} className={id === level ? 'primary' : ''} onClick={() => game.start(id)}>{label}</button>
+          <button key={id} className={id === level ? 'primary' : ''} onClick={() => { game.start(id); click() }}>{label}</button>
         ))}
       </div>
       <dl className="help">
@@ -70,14 +86,17 @@ function Menu({ game, level, arena, setArena, quality, setQuality }: MenuProps) 
         <div><dt>◀ ▶ <kbd>A</kbd><kbd>D</kbd></dt><dd>Шаг. Сбоку тянешь сильнее. Он ушёл — догоняй.</dd></div>
         <div><dt>Рывок <kbd>K</kbd></dt><dd>Бей, когда соперник шагает.</dd></div>
       </dl>
-      <button className="toggle" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')}>
-        Графика: {quality === 'high' ? 'полная' : 'простая'}
-      </button>
+      <div className="toggles">
+        <button className="toggle" onClick={() => { setQuality(quality === 'high' ? 'low' : 'high'); click() }}>
+          Графика: {quality === 'high' ? 'полная' : 'простая'}
+        </button>
+        <SoundToggle sound={sound} toggle={toggleSound} />
+      </div>
     </div>
   )
 }
 
-function Result({ game, match, bout }: { game: Game; match: MatchState; bout: BoutState }) {
+function Result({ game, match, bout, click }: { game: Game; match: MatchState; bout: BoutState; click: () => void }) {
   const { winner } = bout
   const reason = bout.reason!
   const title = match.over
@@ -90,10 +109,10 @@ function Result({ game, match, bout }: { game: Game; match: MatchState; bout: Bo
       <p className="score">{match.score[0]} : {match.score[1]}</p>
       <p className="lead">{text}</p>
       <div className="levels">
-        <button className="primary" autoFocus {...tap(() => (match.over ? game.start() : game.nextBout()))}>
+        <button className="primary" autoFocus {...tap(() => { if (match.over) game.start(); else game.nextBout(); click() })}>
           {match.over ? 'Ещё раз' : 'Дальше'}
         </button>
-        <button {...tap(() => game.toMenu())}>Меню</button>
+        <button {...tap(() => { game.toMenu(); click() })}>Меню</button>
       </div>
     </div>
   )
@@ -107,6 +126,26 @@ export function App({ game }: { game: Game }) {
   const [quality, setQuality] = useState(savedQuality)
   const [failed, setFailed] = useState(false)
   const [portrait, setPortrait] = useState(() => matchMedia(PORTRAIT).matches)
+  const [sound, setSound] = useState(savedSound)
+  const audio = useRef<{ mixer: Mixer; track: Soundtrack } | null>(null)
+
+  // Объявлен раньше сцены: она берёт звук из этой ссылки.
+  useEffect(() => {
+    const mixer = createMixer(savedSound())
+    const track = createSoundtrack(mixer)
+    audio.current = { mixer, track }
+    const hold = () => mixer.hold(game.getSnapshot().paused || document.hidden)
+    const unsubscribe = game.subscribe(hold)
+    document.addEventListener('visibilitychange', hold)
+    game.onEvents.add(track.onEvent)
+    return () => {
+      unsubscribe()
+      document.removeEventListener('visibilitychange', hold)
+      game.onEvents.delete(track.onEvent)
+      mixer.dispose()
+      audio.current = null
+    }
+  }, [game])
 
   useEffect(() => {
     let v: BoutView
@@ -118,7 +157,10 @@ export function App({ game }: { game: Game }) {
       setFailed(true)
       return
     }
-    game.onFrame = (s, dt) => v.update(s, dt)
+    game.onFrame = (s, dt) => {
+      v.update(s, dt)
+      audio.current?.track.onFrame(s, dt)
+    }
     game.onEvents.add(v.onEvent)
     const resize = () => v.resize(window.innerWidth, window.innerHeight)
     resize()
@@ -152,6 +194,8 @@ export function App({ game }: { game: Game }) {
     try { localStorage.setItem(QUALITY_KEY, quality) } catch { /* не страшно */ }
   }, [quality])
   useEffect(() => view.current?.setMenu(screen === 'menu'), [screen])
+  useEffect(() => audio.current?.track.setMenu(screen === 'menu'), [screen])
+  useEffect(() => audio.current?.track.setArena(arena), [arena])
   useEffect(() => bindKeyboard(window, game.input), [game])
   useEffect(() => {
     const hide = () => { if (document.hidden) game.pause() }
@@ -178,20 +222,31 @@ export function App({ game }: { game: Game }) {
     }
   }, [game])
 
+  const click = () => audio.current?.track.tap()
+  // Прямо из обработчика касания: позже браузер может не дать завести звук.
+  const toggleSound = () => {
+    const on = !sound
+    setSound(on)
+    audio.current?.mixer.setEnabled(on)
+    try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off') } catch { /* не страшно */ }
+    click()
+  }
+
   return (
     <main>
       <canvas ref={canvas} />
       {screen !== 'menu' && <Hud game={game} match={match} bout={bout} />}
       {screen === 'bout' && !paused && <Pad game={game} />}
-      {screen === 'menu' && <Menu game={game} level={level} arena={arena} setArena={setArena} quality={quality} setQuality={setQuality} />}
-      {screen === 'result' && <Result game={game} match={match} bout={bout} />}
+      {screen === 'menu' && <Menu game={game} level={level} arena={arena} setArena={setArena} quality={quality} setQuality={setQuality} sound={sound} toggleSound={toggleSound} click={click} />}
+      {screen === 'result' && <Result game={game} match={match} bout={bout} click={click} />}
       {paused && (
         <div className="sheet">
           <h2>Пауза</h2>
           <div className="levels">
-            <button className="primary" {...tap(() => game.resume())}>Продолжить</button>
-            <button onClick={() => { game.resume(); game.toMenu() }}>Меню</button>
+            <button className="primary" {...tap(() => { game.resume(); click() })}>Продолжить</button>
+            <button onClick={() => { game.resume(); game.toMenu(); click() }}>Меню</button>
           </div>
+          <SoundToggle sound={sound} toggle={toggleSound} />
         </div>
       )}
       {portrait && <div className="sheet solid"><h2>Поверните телефон</h2><p className="lead">Игра идёт горизонтально.</p></div>}

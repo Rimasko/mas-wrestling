@@ -144,6 +144,93 @@ test('простая графика включается и запоминает
   await phase(page, 'live')
 })
 
+test('звук выключается в меню и в паузе и запоминается', async ({ page }) => {
+  await page.getByRole('button', { name: 'Звук: включён' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Звук: выключен' })).toBeVisible()
+  await page.getByRole('button', { name: 'Средний' }).click()
+  await phase(page, 'live')
+  await page.getByRole('button', { name: 'Пауза' }).click()
+  await page.getByRole('button', { name: 'Звук: выключен' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Звук: включён' })).toBeVisible()
+})
+
+/**
+ * Настоящий Web Audio и настоящая проводка игры. Звуки тут — тоны разной длины,
+ * по длине видно, что заиграло. Тест подставляет их на лету, в игру они не попадают.
+ */
+test('бой со звуком идёт без ошибок: фон, «Чэ!», исход, щелчок, пауза', async ({ page }) => {
+  let swapped = false
+  await page.route('**/src/audio/mixer.ts*', async (route) => {
+    const response = await route.fetch()
+    const source = await response.text()
+    const body = source.replace('files = FILES', 'files = window.__tones')
+    swapped = body !== source
+    await route.fulfill({ response, body })
+  })
+  await page.addInitScript(() => {
+    // Длина в десятых долях секунды — это номер звука.
+    const names = ['che', 'mas_torn', 'fall', 'cheer_pro', 'ui_tap', 'amb_pro', 'amb_gym']
+    const length = (i: number) => (names[i].startsWith('amb') ? 20 + i : i + 1) / 10
+    const tone = (seconds: number) => {
+      const rate = 8000
+      const n = Math.round(rate * seconds)
+      const view = new DataView(new ArrayBuffer(44 + n * 2))
+      const text = (at: number, value: string) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+      text(0, 'RIFF'); view.setUint32(4, 36 + n * 2, true); text(8, 'WAVEfmt ')
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+      view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true)
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, n * 2, true)
+      for (let i = 0; i < n; i++) view.setInt16(44 + i * 2, Math.sin(i / 3) * 3000, true)
+      return `data:audio/wav;base64,${btoa(String.fromCharCode(...new Uint8Array(view.buffer)))}`
+    }
+    const log: string[] = []
+    const contexts: AudioContext[] = []
+    Object.assign(window, {
+      __tones: Object.fromEntries(names.map((id, i) => [id, tone(length(i))])),
+      __audio: { contexts, count: (id: string) => log.filter((d) => d === length(names.indexOf(id)).toFixed(1)).length },
+    })
+    const Real = window.AudioContext
+    window.AudioContext = class extends Real {
+      constructor() {
+        super()
+        contexts.push(this)
+      }
+    }
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      log.push(this.buffer!.duration.toFixed(1))
+      start.apply(this, args)
+    }
+  })
+  await page.reload()
+  expect(swapped).toBe(true)
+  const count = (id: string) => page.evaluate(`window.__audio.count('${id}')`)
+  const running = () => page.evaluate(`window.__audio.contexts.map((c) => c.state).join()`)
+  // Первое касание заводит звук: фон выбранной арены, второй не грузится.
+  await page.locator('h1').click()
+  await expect.poll(running).toBe('running')
+  await expect.poll(() => count('amb_pro')).toBe(2)
+  await page.getByRole('button', { name: 'Лёгкий' }).click()
+  await expect.poll(() => count('ui_tap')).toBe(1)
+  await phase(page, 'live')
+  expect(await count('che')).toBe(1)
+  // Петля: кусок отзвучал — завёлся следующий.
+  await expect.poll(() => count('amb_pro'), { timeout: 15_000 }).toBeGreaterThan(2)
+  await page.getByRole('button', { name: 'Пауза' }).click()
+  await expect.poll(running).toBe('suspended')
+  await page.getByRole('button', { name: 'Продолжить' }).click()
+  await expect.poll(running).toBe('running')
+  await state(page, 's.fighters[1].grip = 0')
+  await expect(page.getByText('Ты вырвал мас')).toBeVisible({ timeout: 20_000 })
+  for (const id of ['mas_torn', 'fall', 'cheer_pro']) expect(await count(id)).toBe(1)
+  expect(await count('amb_gym')).toBe(0)
+  await page.getByRole('button', { name: 'Меню' }).click()
+  await page.getByRole('button', { name: 'Спортзал' }).click()
+  await expect.poll(() => count('amb_gym')).toBeGreaterThan(0)
+})
+
 test('меню помещается на маленьком телефоне', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 })
   const menu = page.locator('.menu')
