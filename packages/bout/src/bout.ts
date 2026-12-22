@@ -1,5 +1,5 @@
 import { newFighter, updateFeet, updateLead } from './footwork.ts'
-import { applyCut, applyJerk, pullForce, spend, updateVitals } from './forces.ts'
+import { applyCut, applyJerk, pullForce, rampAt, spend, updateVitals } from './forces.ts'
 import { createRng } from './rng.ts'
 import * as T from './tuning.ts'
 import type { BoutEvent, BoutState, EndReason, Intent, Side } from './types.ts'
@@ -61,6 +61,7 @@ function tickReady(s: BoutState, pressed: boolean[], events: BoutEvent[]): void 
 
 function tickLive(s: BoutState, intents: [Intent, Intent], pressed: boolean[], events: BoutEvent[]): void {
   const { fighters } = s
+  const ramp = rampAt(s.t)
   const prevOffset = Math.abs(fighters[0].x - fighters[1].x)
 
   for (const i of SIDES) {
@@ -96,17 +97,17 @@ function tickLive(s: BoutState, intents: [Intent, Intent], pressed: boolean[], e
   // Рывки
   for (const i of SIDES) {
     if (!intents[i].jerk) continue
-    const damage = applyJerk(fighters[i], fighters[other(i)])
+    const damage = applyJerk(fighters[i], fighters[other(i)], ramp)
     if (damage > 0) events.push({ type: 'jerk', side: i, damage })
   }
 
   // Мас
   const force = SIDES.map((i) => pullForce(fighters[i], s.lead === i, offset))
-  s.mas = Math.max(-1, Math.min(1, s.mas + (force[0] - force[1]) * T.MAS_SPEED * T.DT))
+  s.mas = Math.max(-1, Math.min(1, s.mas + (force[0] - force[1]) * T.MAS_SPEED * ramp * T.DT))
 
   for (const i of SIDES) {
     const opp = other(i)
-    updateVitals(fighters[i], { oppHasLead: s.lead === opp, oppPulling: fighters[opp].pulling, offset }, T.DT)
+    updateVitals(fighters[i], { oppHasLead: s.lead === opp, oppPulling: fighters[opp].pulling, offset, ramp }, T.DT)
   }
   checkEnd(s, events)
 }

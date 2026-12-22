@@ -9,16 +9,19 @@ export function pullForce(f: Fighter, isLead: boolean, offset: number): number {
   let force = f.pulling ? T.FORCE_PULL : f.bracing ? T.FORCE_BRACE : T.FORCE_IDLE
   if (isStepping(f)) force *= T.FORCE_STEP_MULT
   if (isLead) force *= 1 + T.FORCE_LEAD_PER_M * offset
+  force *= T.FORCE_TIRED_FLOOR + (1 - T.FORCE_TIRED_FLOOR) * (f.stamina / 100)
   if (f.exhausted) force *= T.FORCE_EXHAUSTED_MULT
   return force
 }
 
 /** Урон хвату; 0, если рывок сейчас недоступен. */
-export function applyJerk(from: Fighter, to: Fighter): number {
+export function applyJerk(from: Fighter, to: Fighter, ramp = 1): number {
   if (from.jerkCooldown > 0 || from.exhausted || from.stamina < T.COST_JERK) return 0
-  let damage = T.JERK_DAMAGE
-  if (to.bracing) damage *= T.JERK_VS_BRACE
-  else if (isStepping(to)) damage *= T.JERK_VS_STEP
+  let damage = T.JERK_DAMAGE * ramp
+  if (to.bracing) {
+    damage *= T.JERK_VS_BRACE
+    from.balance = clamp(from.balance - T.JERK_WHIFF)
+  } else if (isStepping(to)) damage *= T.JERK_VS_STEP
   if (to.exhausted) damage *= T.JERK_VS_EXHAUSTED
   from.jerkCooldown = T.JERK_COOLDOWN
   spend(from, T.COST_JERK)
@@ -41,14 +44,18 @@ export interface VitalsContext {
   oppHasLead: boolean
   oppPulling: boolean
   offset: number
+  /** Множитель нарастания боя, 1 на старте. */
+  ramp?: number
 }
+
+export const rampAt = (t: number) => 1 + t / T.RAMP_SECONDS
 
 export function updateVitals(f: Fighter, ctx: VitalsContext, dt: number): void {
   f.jerkCooldown = Math.max(0, f.jerkCooldown - dt)
 
   let balance = 0
   if (ctx.oppHasLead) {
-    balance -= T.BALANCE_DRAIN_PER_M * ctx.offset * (ctx.oppPulling ? T.BALANCE_PULL_MULT : 1)
+    balance -= T.BALANCE_DRAIN_PER_M * ctx.offset * (ctx.oppPulling ? T.BALANCE_PULL_MULT : 1) * (ctx.ramp ?? 1)
   } else if (ctx.offset < T.LEAD_MIN) {
     balance += T.BALANCE_REGEN
   }
@@ -63,5 +70,8 @@ export function updateVitals(f: Fighter, ctx: VitalsContext, dt: number): void {
   if (wasEmpty || f.stamina <= 0) f.exhausted = true
   else if (f.stamina >= T.EXHAUSTED_UNTIL) f.exhausted = false
 
-  if (!f.pulling && f.grip > 0) f.grip = clamp(f.grip + T.GRIP_REGEN * dt)
+  if (f.grip > 0) {
+    const grip = !f.pulling ? T.GRIP_REGEN : ctx.oppPulling ? -T.GRIP_TENSION : 0
+    f.grip = clamp(f.grip + grip * dt)
+  }
 }

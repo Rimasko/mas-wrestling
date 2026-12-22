@@ -24,7 +24,8 @@ export function updateFeet(f: Fighter, step: Dir, dt: number): FeetResult {
   const startX = f.x
   f.sinceTap += dt
 
-  const start = (dir: Dir, run: boolean) => {
+  const start = (dir: Dir, wantRun: boolean) => {
+    const run = wantRun && !f.exhausted
     if (dir * f.x >= BOARD_HALF - EPS) {
       result.hitEdge = true
       return

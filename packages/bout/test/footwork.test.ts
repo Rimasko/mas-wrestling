@@ -51,3 +51,10 @@ it('соперник догнал — инициативы нет', () => {
 it('пока соперник только бежит следом, инициатива остаётся', () => {
   expect(updateLead(0, at(0.32), at(0.05, 0.05), 0.32)).toBe(0)
 })
+it('обессиленный не бежит', () => {
+  const f = Object.assign(newFighter(), { exhausted: true })
+  run(f, 10, 1)
+  run(f, 14, 1)
+  expect(f.stepRun).toBe(false)
+  expect(f.stepDur).toBeCloseTo(0.352)
+})
