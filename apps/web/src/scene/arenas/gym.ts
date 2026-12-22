@@ -1,135 +1,155 @@
-import { AmbientLight, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DirectionalLight, Group, Mesh, PlaneGeometry } from 'three'
+import {
+  AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, Mesh, PlaneGeometry, Points, PointsMaterial,
+} from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { paint } from '../canvas.ts'
-import { flat, soft } from '../materials.ts'
-import { box, Crowd } from '../people.ts'
-import { createPlatform } from '../platform.ts'
+import parquetImage from '../../assets/arena/parquet.webp'
+import wallImage from '../../assets/arena/wall.webp'
+import windowsImage from '../../assets/arena/windows.webp'
+import { paint, swapIn } from '../canvas.ts'
+import { flat } from '../materials.ts'
+import { Crowd } from '../people.ts'
+import { PLATFORM, createPlatform } from '../platform.ts'
 import type { Arena } from './types.ts'
 
-const W = 13
-const WALL = 6.3
+const GROUND = -0.12
+/** Стены нарисованы в масштабе: при такой ширине тренер ростом 1,8 м. Низ картинки — полоска пола, она утоплена. */
+const WALL = { width: 10.4, height: 5.85, sink: 0.1 }
+const HALF = WALL.width / 2
+const FLOOR = { depth: 13, center: 1.3 }
+/** Середины окон на картинке, доли её ширины. */
+const WINDOWS = [0.133, 0.378, 0.622, 0.867]
 
-const rod = (r: number, len: number, axis: 'x' | 'y' | 'z', x: number, y: number, z: number) => {
-  const g = new CylinderGeometry(r, r, len, 8)
-  if (axis === 'x') g.rotateZ(Math.PI / 2)
-  if (axis === 'z') g.rotateX(Math.PI / 2)
-  return g.translate(x, y, z)
+const plaster = () => paint(64, 64, (c, w, h) => {
+  c.fillStyle = '#ddcfae'
+  c.fillRect(0, 0, w, h)
+  c.fillStyle = '#b8ab84'
+  c.fillRect(0, h * 0.65, w, h * 0.35)
+})
+
+/** Разметка зала, тени вдоль стен и под помостом, отсвет окон на лаке. */
+const markings = () => paint(1024, 1280, (c, w, h) => {
+  const m = w / WALL.width
+  const x0 = w / 2
+  // Середина помоста на этой картинке
+  const y0 = h * (0.5 - FLOOR.center / FLOOR.depth)
+  const shine = c.createLinearGradient(0, 0, w * 0.6, 0)
+  shine.addColorStop(0, 'rgba(255,250,235,0.42)'); shine.addColorStop(1, 'rgba(255,250,235,0)')
+  c.fillStyle = shine
+  c.fillRect(0, 0, w, h)
+  c.lineWidth = 6
+  c.strokeStyle = 'rgba(246,240,226,0.85)'
+  c.strokeRect(x0 - 4.5 * m, y0 - 4.4 * m, 9 * m, 12 * m)
+  c.beginPath(); c.arc(x0, y0 - 4.4 * m, 2.6 * m, 0, Math.PI); c.stroke()
+  c.strokeStyle = 'rgba(229,184,62,0.8)'
+  c.strokeRect(x0 - 3.7 * m, y0 - 3.7 * m, 7.4 * m, 12 * m)
+  c.strokeStyle = 'rgba(66,110,168,0.7)'
+  c.beginPath(); c.moveTo(0, y0 + 3.4 * m); c.lineTo(w, y0 + 3.4 * m); c.stroke()
+  for (const [x, y, ww, hh, dx, dy] of [[0, 0, w, 60, 0, 60], [0, 0, 46, h, 46, 0], [w, 0, -46, h, -46, 0]]) {
+    const g = c.createLinearGradient(x, y, x + dx, y + dy)
+    g.addColorStop(0, 'rgba(58,34,14,0.5)'); g.addColorStop(1, 'rgba(58,34,14,0)')
+    c.fillStyle = g
+    c.fillRect(x, y, ww, hh)
+  }
+  c.filter = 'blur(12px)'
+  c.fillStyle = 'rgba(46,26,10,0.75)'
+  const r = (PLATFORM / 2 + 0.05) * m
+  c.fillRect(x0 - r + 5, y0 - r, r * 2 + 8, r * 2)
+  c.filter = 'none'
+})
+
+/** Четырёхугольник по четырём углам: слева снизу, справа снизу, справа сверху, слева сверху. */
+function quad(p: [number, number, number][]): BufferGeometry {
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(p.flat()), 3))
+  geo.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2))
+  geo.setIndex([0, 1, 2, 0, 2, 3])
+  return geo
 }
 
 export function createGym(): Arena {
   const group = new Group()
-  group.add(new AmbientLight('#fff2df', 2.1))
-  const sun = new DirectionalLight('#ffffff', 2.1)
-  sun.position.set(-5, 5, 1.5)
-  group.add(sun, createPlatform('#3f6ba8', '#b75350'))
+  const sun = new DirectionalLight('#fff4dc', 2.3)
+  sun.position.set(-5, 4.6, 1.6)
+  group.add(new AmbientLight('#fff0da', 2), sun, createPlatform('#4273b4', '#bd5450'))
 
-  const planks = paint(1024, 1024, (c, w, h) => {
-    c.fillStyle = '#b98d62'
-    c.fillRect(0, 0, w, h)
-    for (let y = 0; y < h; y += 20) {
-      for (let x = -((y * 7) % 170); x < w; x += 170) {
-        c.fillStyle = `rgba(${Math.random() < 0.5 ? '90,55,30' : '225,180,130'},${Math.random() * 0.16})`
-        c.fillRect(x, y, 169, 19)
-      }
-      c.fillStyle = 'rgba(80,48,28,0.28)'
-      c.fillRect(0, y, w, 1.5)
-    }
-    const m = w / W
-    c.lineWidth = 5
-    c.strokeStyle = '#efe6d6'
-    c.strokeRect(1.1 * m, 1.1 * m, w - 2.2 * m, h - 2.2 * m)
-    c.beginPath(); c.arc(w / 2, 1.1 * m, 2.3 * m, 0, Math.PI); c.stroke()
-    c.strokeStyle = '#e3bd4a'
-    c.strokeRect(2 * m, 0.5 * m, w - 4 * m, h - m)
-    c.beginPath(); c.moveTo(0, 4.2 * m); c.lineTo(w, 4.2 * m); c.stroke()
-  })
-  const floor = new Mesh(new PlaneGeometry(W, W), flat({ map: planks }))
-  floor.rotation.x = -Math.PI / 2
-  floor.position.y = -0.1
-  group.add(floor)
+  const wood = swapIn(paint(64, 64, (c, w, h) => { c.fillStyle = '#c08a4a'; c.fillRect(0, 0, w, h) }, [1, 1]), parquetImage)
+  wood.repeat.set(WALL.width / 2.4, FLOOR.depth / 2.4)
+  wood.anisotropy = 8
+  const ground = (y: number) => new PlaneGeometry(WALL.width, FLOOR.depth).rotateX(-Math.PI / 2).translate(0, y, FLOOR.center)
+  group.add(
+    new Mesh(ground(GROUND), flat({ map: wood })),
+    new Mesh(ground(GROUND + 0.004), flat({ map: markings(), transparent: true, depthWrite: false })),
+  )
 
-  // Стены: сзади и слева. Справа и спереди камера их не видит.
-  const wall = flat({ color: '#d9ccb0' })
-  const back = new Mesh(new PlaneGeometry(W, 4.4), wall)
-  back.position.set(0, 2.1, -WALL)
-  const left = new Mesh(new PlaneGeometry(W, 4.4), flat({ color: '#cbbd9f' }))
-  left.position.set(-WALL, 2.1, 0)
+  const hang = (geo: BufferGeometry) => geo.translate(0, GROUND - WALL.sink + WALL.height / 2, 0)
+  const ahead = swapIn(plaster(), wallImage)
+  const back = new Mesh(hang(new PlaneGeometry(WALL.width, WALL.height)), flat({ map: ahead }))
+  back.position.z = -HALF
+  const left = new Mesh(hang(new PlaneGeometry(WALL.width, WALL.height)), flat({ map: swapIn(plaster(), windowsImage) }))
+  left.position.x = -HALF
   left.rotation.y = Math.PI / 2
-  const right = new Mesh(new PlaneGeometry(W, 4.4), flat({ color: '#d3c6a9' }))
-  right.position.set(WALL, 2.1, 0)
+  // Правая стена: только шведские стенки с дальней картинки, через раз зеркально
+  const [from, to] = [0.8, 1]
+  const piece = (to - from) * WALL.width
+  const pieces: BufferGeometry[] = []
+  for (let i = 0; i < 5; i++) {
+    const geo = hang(new PlaneGeometry(piece, WALL.height)).translate((i - 2) * piece, 0, 0)
+    const uv = geo.getAttribute('uv')
+    for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) > 0.5) === (i % 2 === 0) ? to : from)
+    pieces.push(geo)
+  }
+  const right = new Mesh(mergeGeometries(pieces), flat({ map: ahead, color: '#ece2d4' }))
+  right.position.x = HALF
   right.rotation.y = -Math.PI / 2
   group.add(back, left, right)
 
-  const view = paint(256, 256, (c, w, h) => {
+  // Солнце из окон: пятна с тенью рамы на полу и матах, над ними бледные лучи
+  const pane = paint(128, 256, (c, w, h) => {
+    c.filter = 'blur(3px)'
+    const g = c.createLinearGradient(0, h, 0, 0)
+    g.addColorStop(0, 'rgba(255,236,190,0.62)'); g.addColorStop(1, 'rgba(255,236,190,0.3)')
+    c.fillStyle = g
+    for (const [x, y, ww, hh] of [[10, 10, 108, 70], [10, 92, 48, 152], [70, 92, 48, 152]]) c.fillRect(x, y, ww, hh)
+  })
+  const haze = paint(4, 128, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, '#dfeaf4'); g.addColorStop(1, '#ffffff')
+    // У самого окна луча почти нет, иначе он засвечивает стекло
+    g.addColorStop(0, 'rgba(255,240,205,0.01)'); g.addColorStop(0.55, 'rgba(255,240,205,0.045)'); g.addColorStop(1, 'rgba(255,240,205,0)')
     c.fillStyle = g
     c.fillRect(0, 0, w, h)
-    c.strokeStyle = '#9fb0bf'
-    for (let i = 0; i < 7; i++) {
-      const x = 18 + i * 37
-      c.lineWidth = 5
-      c.beginPath(); c.moveTo(x, h); c.lineTo(x + 5, 70); c.stroke()
-      c.lineWidth = 2
-      for (let k = 0; k < 7; k++) {
-        const y = 90 + k * 20
-        c.beginPath(); c.moveTo(x + 3, y + 18); c.lineTo(x + (k % 2 ? 24 : -20), y - 8); c.stroke()
-      }
-    }
-    c.fillStyle = '#f7fbff'
-    c.fillRect(0, h - 40, w, 40)
-    c.fillStyle = '#f4f1ea'
-    for (const x of [0, w / 2 - 7, w - 14]) c.fillRect(x, 0, 14, h)
-    for (const y of [0, 92, h - 14]) c.fillRect(0, y, w, 14)
   })
-  const glass = flat({ map: view })
-  const patch = flat({ color: '#fff6dd', transparent: true, opacity: 0.2, depthWrite: false })
-  const whites: BufferGeometry[] = []
-  for (const z of [-4.3, -1.4, 1.5, 4.4]) {
-    const win = new Mesh(new PlaneGeometry(1.9, 2.2), glass)
-    win.position.set(-WALL + 0.03, 2.15, z)
-    win.rotation.y = Math.PI / 2
-    group.add(win)
-    whites.push(box(0.25, 0.07, 2.1, -WALL + 0.12, 1.02, z))
-    for (let i = 0; i < 9; i++) whites.push(box(0.1, 0.6, 0.12, -WALL + 0.12, 0.45, z - 0.68 + i * 0.17))
-    // Пятно света от окна на полу и матах
-    for (const [dx, y] of [[2.2, -0.094], [4.4, 0.008]] as const) {
-      const spot = new Mesh(new PlaneGeometry(1.7, 1.3), patch)
-      spot.rotation.set(-Math.PI / 2, 0, 0.28)
-      spot.position.set(-WALL + dx, y, z + 0.5 + dx * 0.15)
-      if (y < 0 || Math.abs(spot.position.z) < 2) group.add(spot)
+  const spots: BufferGeometry[] = []
+  const rays: BufferGeometry[] = []
+  for (const u of WINDOWS) {
+    const z = HALF - u * WALL.width
+    const [w, near, far, drift] = [0.78, -HALF + 1.5, -HALF + 4.7, -1.1]
+    const y = 0.009
+    spots.push(quad([[near, y, z + w + drift * 0.35], [near, y, z - w + drift * 0.35], [far, y, z - w + drift], [far, y, z + w + drift]]))
+    for (const k of [-w, 0, w]) {
+      rays.push(quad([[near, y, z + k + drift * 0.35], [far, y, z + k + drift], [-HALF + 0.05, 4.8, z + k], [-HALF + 0.05, 1.4, z + k]]))
     }
   }
-  group.add(new Mesh(mergeGeometries(whites), soft({ color: '#efe9dc' })))
+  const glow = { transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }
+  group.add(new Mesh(mergeGeometries(spots), flat({ map: pane, ...glow, opacity: 0.45 })))
+  const beams = new Mesh(mergeGeometries(rays), flat({ map: haze, ...glow }))
+  beams.userData.extra = true
 
-  // Шведская стенка
-  const bars: BufferGeometry[] = []
-  for (const x0 of [-3.4, -2.3, -1.2, 3.1, 4.2, 5.3]) {
-    for (const s of [-0.5, 0.5]) bars.push(box(0.08, 3, 0.14, x0 + s, 1.4, -WALL + 0.12))
-    for (let i = 0; i < 13; i++) bars.push(rod(0.022, 1, 'x', x0, 0.15 + i * 0.22, -WALL + 0.17))
+  const dots = new BufferGeometry()
+  dots.setAttribute('position', new BufferAttribute(new Float32Array(Array.from({ length: 40 }, () => [-HALF + 0.6 + Math.random() * 4.2, Math.random() * 2.6, -4 + Math.random() * 6]).flat()), 3))
+  const mote = new PointsMaterial({ color: '#fff3d0', size: 0.016, transparent: true, opacity: 0.7, depthWrite: false })
+  mote.userData.outlineParameters = { visible: false }
+  const dust = new Points(dots, mote)
+  dust.userData.extra = true
+  group.add(beams, dust)
+
+  const referee = new Crowd([{ x: 3.05, z: -1.7, y: GROUND, top: '#e9ebef', bottom: '#26304a' }])
+  group.add(referee.group)
+
+  return {
+    group, key: sun, background: new Color('#ddcfae'), fog: null,
+    update(time, cheer) {
+      referee.update(time, cheer)
+      dust.position.set(Math.sin(time * 0.13) * 0.25, Math.sin(time * 0.19) * 0.15, Math.cos(time * 0.11) * 0.2)
+    },
   }
-  // Запасные масы и скамейка
-  for (let i = 0; i < 6; i++) bars.push(rod(0.022, 1.1, 'y', 2.2 + i * 0.09, 0.5, -WALL + 0.35))
-  bars.push(box(0.34, 0.06, 6.6, -5.2, 0.36, -1.4), box(0.3, 0.4, 0.07, -5.2, 0.13, -4.2), box(0.3, 0.4, 0.07, -5.2, 0.13, 1.4))
-  group.add(new Mesh(mergeGeometries(bars), soft({ color: '#b5824e' })))
-
-  const iron: BufferGeometry[] = []
-  for (const x of [0.1, 1.4]) iron.push(box(0.06, 1.2, 0.06, x, 0.5, -5.8))
-  for (const y of [0.5, 1.02]) {
-    iron.push(rod(0.018, 1.9, 'x', 0.75, y, -5.75))
-    for (const x of [-0.05, 0.02, 1.48, 1.55]) iron.push(rod(0.2, 0.05, 'x', x, y, -5.75))
-  }
-  group.add(new Mesh(mergeGeometries(iron), soft({ color: '#3c434d' })))
-  const mats = new Mesh(new BoxGeometry(1.2, 0.08, 6.6), flat({ color: '#38608a' }))
-  mats.position.set(-4.5, -0.06, -1.4)
-  group.add(mats)
-
-  const colors = ['#2f5a9c', '#5e93c9', '#a93d3d', '#8f86a8', '#5d6f63', '#a54a44']
-  const team = new Crowd([
-    ...colors.map((top, i) => ({ x: -5.15, z: -4.1 + i * 1.05, y: -0.08, face: Math.PI / 2 + 0.15, pose: 'sit' as const, top, bottom: i % 2 ? '#30343c' : '#26334f' })),
-    { x: -3.4, z: -4.3, y: -0.1, top: '#29344f', bottom: '#29344f', hair: '#a9adb3', scale: 1.04 },
-    { x: 3.1, z: -1.9, y: -0.1, top: '#e9ebef', bottom: '#26304a' },
-  ])
-  group.add(team.group)
-  return { group, key: sun, background: new Color('#d9ccb0'), fog: null, update: (time, cheer) => team.update(time, cheer) }
 }
