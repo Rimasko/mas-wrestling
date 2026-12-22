@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAS: звуки на прослушивание</title>
+<style>
+:root { --bg: #f4f5f8; --card: #fff; --text: #141a26; --muted: #596479; --line: #d5dae4; --btn: #e9ecf3; --accent: #1d63d1; --on: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #10151f; --card: #19202e; --text: #f3f5f9; --muted: #aeb9cc; --line: #2d374a; --btn: #2b3548; --accent: #2f7df6; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px 12px 40px; }
+h1 { margin: 0 0 6px; font-size: 24px; } .intro { margin: 0 0 16px; color: var(--muted); max-width: 70ch; }
+.list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+h2 { margin: 0; font-size: 17px; } h2 code { font-size: 12px; color: var(--muted); font-weight: 400; }
+p { margin: 2px 0 8px; color: var(--muted); font-size: 13px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.row span { width: 100%; font-size: 12px; color: var(--muted); }
+button { min-width: 48px; min-height: 44px; padding: 0 10px; border: 2px solid transparent; border-radius: 10px; background: var(--btn); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+button.current { border-color: var(--accent); }
+button.current::after { content: ' ●'; color: var(--accent); }
+button.playing, button[aria-pressed='true'] { background: var(--accent); color: var(--on); }
+button.playing::after { color: var(--on); }
+button:focus-visible { outline: 3px solid #f4c25b; outline-offset: 2px; }
+.empty { margin: 0; font-style: italic; }
+footer { margin-top: 20px; display: grid; gap: 8px; justify-items: start; }
+textarea { width: 100%; min-height: 110px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: inherit; font: 14px/1.5 ui-monospace, Menlo, monospace; }
+#copy { background: var(--accent); color: var(--on); padding: 0 18px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Звуки MAS</h1>
+<p class="intro">Кнопки с номерами проигрывают дубли. Точка и рамка — дубль, который сейчас в игре. Если хочется другой, отметьте его в строке «Заменить на», а внизу скопируйте свой выбор и пришлите. Выбор по умолчанию сделан по измерениям, а не на слух.</p>
+<div class="list" id="list"><article data-sound="che"><h2>«Чэ!» <code>che</code></h2><p>старт схватки</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="board_creak"><h2>Скрип доски <code>board_creak</code></h2><p>пока тянут оба или мас ушёл далеко</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="step"><h2>Шаг <code>step</code></h2><p>шаг по доске; бегом тише и выше</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="jerk_hit"><h2>Рывок <code>jerk_hit</code></h2><p>обычный рывок</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="jerk_heavy"><h2>Тяжёлый рывок <code>jerk_heavy</code></h2><p>рывок в шагающего</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="jerk_block"><h2>Рывок в упор <code>jerk_block</code></h2><p>соперник упёрся</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="effort_hero"><h2>Выдох Айаала <code>effort_hero</code></h2><p>когда дёргаешь ты</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="effort_champion"><h2>Выдох чемпиона <code>effort_champion</code></h2><p>когда дёргает соперник</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="breath_tired"><h2>Тяжёлое дыхание <code>breath_tired</code></h2><p>боец без сил</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="grip_slip"><h2>Ладони скользят <code>grip_slip</code></h2><p>обманули сменой направления</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="edge"><h2>Край доски <code>edge</code></h2><p>нога упёрлась в брусок</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="whistle"><h2>Свисток <code>whistle</code></h2><p>фальстарт и второе предупреждение</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="fall"><h2>Падение <code>fall</code></h2><p>потерял баланс или вырвали мас</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="drag"><h2>Перетащили <code>drag</code></h2><p>перетянули через доску</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="mas_torn"><h2>Мас вырван <code>mas_torn</code></h2><p>палку вырвали из рук</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="cheer_pro"><h2>Крик: профарена <code>cheer_pro</code></h2><p>конец схватки на профарене</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="cheer_gym"><h2>Крик: спортзал <code>cheer_gym</code></h2><p>конец схватки в спортзале</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="cheer_ysyakh"><h2>Крик: Ысыах <code>cheer_ysyakh</code></h2><p>конец схватки на Ысыахе</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="amb_pro"><h2>Фон: профарена <code>amb_pro</code></h2><p>всё время, в меню вдвое тише</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="amb_gym"><h2>Фон: спортзал <code>amb_gym</code></h2><p>всё время, в меню вдвое тише</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="amb_ysyakh"><h2>Фон: Ысыах <code>amb_ysyakh</code></h2><p>всё время, в меню вдвое тише</p><p class="empty">Дублей пока нет: в игре тишина.</p></article><article data-sound="ui_tap"><h2>Щелчок кнопки <code>ui_tap</code></h2><p>меню, пауза, результат</p><p class="empty">Дублей пока нет: в игре тишина.</p></article></div>
+<footer>
+<button id="copy">Скопировать мой выбор</button>
+<div id="status" role="status"></div>
+<textarea id="out" readonly aria-label="Мой выбор"></textarea>
+</footer>
+</main>
+<script>
+const AUDIO = {"che": {}, "board_creak": {}, "step": {}, "jerk_hit": {}, "jerk_heavy": {}, "jerk_block": {}, "effort_hero": {}, "effort_champion": {}, "breath_tired": {}, "grip_slip": {}, "edge": {}, "whistle": {}, "fall": {}, "drag": {}, "mas_torn": {}, "cheer_pro": {}, "cheer_gym": {}, "cheer_ysyakh": {}, "amb_pro": {}, "amb_gym": {}, "amb_ysyakh": {}, "ui_tap": {}}
+const player = new Audio()
+let playing = null
+const out = document.getElementById('out')
+const status = document.getElementById('status')
+const choice = {}
+try { Object.assign(choice, JSON.parse(localStorage.getItem('mas.sounds.choice') || '{}')) } catch {}
+
+const stop = () => { player.pause(); playing?.classList.remove('playing'); playing = null }
+player.addEventListener('ended', stop)
+
+function show() {
+  for (const b of document.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', String((choice[b.dataset.id] ?? '') === b.dataset.pick))
+  out.value = Object.keys(AUDIO).filter((id) => choice[id] && AUDIO[id][choice[id]]).map((id) => id + ' ' + choice[id]).join('\n')
+  try { localStorage.setItem('mas.sounds.choice', JSON.stringify(choice)) } catch {}
+}
+
+document.getElementById('list').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  const { id, play, pick } = b.dataset
+  if (play) {
+    const again = playing === b
+    stop()
+    if (again) return
+    player.src = AUDIO[id][play]
+    playing = b
+    b.classList.add('playing')
+    player.play().catch(() => { stop(); status.textContent = 'Не получилось проиграть ' + id + ' ' + play })
+  } else {
+    if (pick) choice[id] = pick
+    else delete choice[id]
+    status.textContent = ''
+    show()
+  }
+})
+
+document.getElementById('copy').addEventListener('click', async () => {
+  if (!out.value) { status.textContent = 'Замен нет: всё остаётся как есть.'; return }
+  try {
+    await navigator.clipboard.writeText(out.value)
+    status.textContent = 'Скопировано.'
+  } catch {
+    out.select()
+    status.textContent = document.execCommand('copy') ? 'Скопировано.' : 'Выделено — скопируйте вручную.'
+  }
+})
+show()
+</script>
+</body>
+</html>
