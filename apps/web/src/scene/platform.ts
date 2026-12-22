@@ -1,22 +1,12 @@
-import {
-  AmbientLight, BoxGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, Mesh,
-  MeshBasicMaterial, Scene,
-} from 'three'
+import { BoxGeometry, CircleGeometry, CylinderGeometry, Group, Mesh } from 'three'
 import type { Material } from 'three'
-import { toon } from './mannequin.ts'
+import { flat, toon } from './materials.ts'
 import { ornamentTexture } from './ornament.ts'
 
-// Маты приглушены, чтобы бойцы в синем и красном на них не терялись.
 const BLUE = '#2456a6'
 const RED = '#b23a3a'
-const MAT_BLUE = '#48658f'
-const MAT_RED = '#8f4f52'
-
-function flat(params: ConstructorParameters<typeof MeshBasicMaterial>[0]): MeshBasicMaterial {
-  const m = new MeshBasicMaterial(params)
-  m.userData.outlineParameters = { visible: false }
-  return m
-}
+/** Видимая сторона помоста. По правилам он не меньше 6 м; в игре чуть меньше, чтобы зрители были ближе. */
+export const PLATFORM = 5
 
 /** Доска 2 м × 24 см: дерево посередине, крашеные концы, каждая сторона своего цвета. */
 function createBoard(): Group {
@@ -44,7 +34,6 @@ function createSupport(s: 1 | -1, badge: Material): Group {
   for (const [color, start] of [[BLUE, 0], [RED, Math.PI / 2]] as const) {
     const quarter = new Mesh(new CylinderGeometry(radius, radius, width, 18, 1, false, start, Math.PI / 2), toon(color))
     quarter.rotation.z = Math.PI / 2
-    quarter.rotation.x = 0
     support.add(quarter)
   }
   const circle = new Mesh(new CircleGeometry(0.115, 32), badge)
@@ -55,38 +44,22 @@ function createSupport(s: 1 | -1, badge: Material): Group {
   return support
 }
 
-/** Размеры по правилам: помост 6×6 м, доска 2 м × 24 см. */
-export function createArena(scene: Scene): void {
-  scene.background = new Color('#141b29')
-  scene.fog = new Fog('#141b29', 5, 12)
-
-  scene.add(new AmbientLight('#b9c8e6', 1.5))
-  const key = new DirectionalLight('#ffffff', 2.6)
-  key.position.set(-2.5, 5, 2.5)
-  scene.add(key)
-
-  const arena = new Group()
-  const ground = new Mesh(new CircleGeometry(14, 40), flat({ color: '#111826' }))
-  ground.rotation.x = -Math.PI / 2
-  ground.position.y = -0.12
-  arena.add(ground)
-
-  for (const [color, z] of [[MAT_BLUE, 1.5], [MAT_RED, -1.5]] as const) {
-    const mat = new Mesh(new BoxGeometry(6, 0.1, 3), flat({ color }))
-    mat.position.set(0, -0.05, z)
-    arena.add(mat)
+/** Помост с доской, общий для всех арен. Цвета матов у каждой свои: бойцы не должны на них теряться. */
+export function createPlatform(matBlue: string, matRed: string): Group {
+  const group = new Group()
+  for (const [color, s] of [[matBlue, 1], [matRed, -1]] as const) {
+    const mat = new Mesh(new BoxGeometry(PLATFORM, 0.1, PLATFORM / 2), flat({ color }))
+    mat.position.set(0, -0.05, (s * PLATFORM) / 4)
+    group.add(mat)
   }
-  const pattern = ornamentTexture('#ffffff', null)
   const circle = new Mesh(
-    new CircleGeometry(1.75, 56),
-    flat({ map: pattern, transparent: true, opacity: 0.08, depthWrite: false, side: DoubleSide }),
+    new CircleGeometry(1.6, 56),
+    flat({ map: ornamentTexture('#ffffff', null), transparent: true, opacity: 0.08, depthWrite: false }),
   )
   circle.rotation.x = -Math.PI / 2
   circle.position.y = 0.003
-  arena.add(circle)
-
-  arena.add(createBoard())
+  group.add(circle, createBoard())
   const badge = flat({ map: ornamentTexture('#1c2a44', '#f1ead9') })
-  arena.add(createSupport(1, badge), createSupport(-1, badge))
-  scene.add(arena)
+  group.add(createSupport(1, badge), createSupport(-1, badge))
+  return group
 }

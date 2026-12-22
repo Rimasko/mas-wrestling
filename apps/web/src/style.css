@@ -60,16 +60,20 @@ kbd { font: 600 11px/1 ui-monospace, Menlo, monospace; padding: 3px 6px; border-
 
 .sheet { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: var(--t) var(--r) var(--b) var(--l); background: rgb(16 21 31 / 0.82); text-align: center; overflow: auto; }
 .sheet.solid { background: var(--ink); z-index: 5; }
-h1 { margin: 0; font-size: clamp(48px, 17vh, 104px); line-height: 0.9; font-weight: 900; letter-spacing: 0.04em; }
+h1 { margin: 0; font-size: clamp(40px, 14vh, 104px); line-height: 0.9; font-weight: 900; letter-spacing: 0.04em; }
 h2 { margin: 0; font-size: clamp(26px, 8vh, 44px); font-weight: 900; }
 .lead { margin: 0; max-width: 46ch; text-wrap: balance; }
 .score { margin: 0; font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.menu { background: linear-gradient(rgb(16 21 31 / 0.5), rgb(16 21 31 / 0.78)); gap: 10px; }
+.arenas { display: flex; border-radius: 10px; background: rgb(16 21 31 / 0.75); }
+.arenas button { min-width: 104px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: none; color: var(--muted); font-weight: 700; }
+.arenas button[aria-pressed='true'] { background: #f3f5f9; color: var(--ink); }
 .levels { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .levels button { min-width: 116px; min-height: 48px; padding: 0 20px; border-radius: 10px; background: #2b3548; font-weight: 700; }
 .levels button.primary { background: var(--blue); }
 button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .help { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; margin: 4px 0 0; max-width: 760px; text-align: left; font-size: 13.5px; }
 .help div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; align-items: baseline; }
-.help dt { font-weight: 800; white-space: nowrap; } .help dd { margin: 0; color: var(--muted); }
+.help dt { font-weight: 800; white-space: nowrap; } .help dd { margin: 0; color: #d5dce9; }
 @media (max-width: 640px) { .help { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .call.go, .pops div { animation: none; } }

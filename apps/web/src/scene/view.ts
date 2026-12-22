@@ -1,21 +1,29 @@
-import { CylinderGeometry, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import { CylinderGeometry, InstancedMesh, Mesh, PerspectiveCamera, Points, Scene, Vector3, WebGLRenderer } from 'three'
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
 import { tuning } from 'bout'
 import type { BoutEvent, BoutState, Fighter, Side } from 'bout'
-import { createArena } from './arena.ts'
+import { createArena } from './arenas/index.ts'
+import type { Arena, ArenaId } from './arenas/index.ts'
 import { Burst } from './burst.ts'
-import { Mannequin, toon } from './mannequin.ts'
+import { Mannequin } from './mannequin.ts'
+import { toon } from './materials.ts'
 
 export interface BoutView {
   update(s: BoutState, dt: number): void
   onEvent(e: BoutEvent, s: BoutState): void
+  setArena(id: ArenaId): void
+  /** В меню камера медленно облетает арену. */
+  setMenu(on: boolean): void
   resize(w: number, h: number): void
   dispose(): void
 }
 
 const END_TIME = 0.8
 /** За спиной игрока, выше и чуть сбоку: видно мас, а ◀ ▶ совпадают с экраном. */
-const CAM = { x: 1.45, y: 2.75, z: 2.75 }
+const FOV = 37
+const CAM = { x: 1.7, y: 2.55, z: 2.85, look: 0.56 }
+/** Низкая камера меню: видно горизонт и всю арену. */
+const MENU = { radius: 4.9, y: 1.5, look: 0.95 }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 interface Body {
@@ -24,12 +32,18 @@ interface Body {
   kick: number
 }
 
-export function createBoutView(canvas: HTMLCanvasElement): BoutView {
+export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId): BoutView {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const effect = new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.05, 0.07, 0.11] })
   const scene = new Scene()
-  const camera = new PerspectiveCamera(34, 2, 0.1, 40)
-  createArena(scene)
+  const camera = new PerspectiveCamera(FOV, 2, 0.1, 40)
+  let arena: Arena
+  let time = 0
+  let cheer = 0
+  let menu = 1
+  let inMenu = true
+  const target = new Vector3()
+  const orbit = new Vector3()
 
   const people = [new Mannequin(1, '#2f7df6'), new Mannequin(-1, '#e5433d')]
   for (const p of people) scene.add(p.group)
@@ -40,7 +54,7 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
   let masZ = 0
   let camX = 0
   let shake = 0
-  let fov = 34
+  let fov = FOV
   let endK = 0
   /** Толчок маса к дёрнувшему, метры. */
   let jolt = 0
@@ -50,6 +64,26 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
   scene.add(burst.group)
 
   const drop = new Vector3()
+
+  function setArena(id: ArenaId): void {
+    if (arena) {
+      scene.remove(arena.group)
+      arena.group.traverse((o) => {
+        if (!(o instanceof Mesh || o instanceof Points)) return
+        o.geometry.dispose()
+        if (o instanceof InstancedMesh) o.dispose()
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          m.map?.dispose()
+          m.dispose()
+        }
+      })
+    }
+    arena = createArena(id)
+    scene.add(arena.group)
+    scene.background = arena.background
+    scene.fog = arena.fog
+  }
+  setArena(arenaId)
 
   function pose(s: BoutState, side: Side, dt: number): { lean: number; roll: number } {
     const f = s.fighters[side]
@@ -133,8 +167,15 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
       shake *= Math.exp(-dt * 10)
       camX = lerp(camX, midX * 0.55, 1 - Math.exp(-dt * 5))
       const j = () => (Math.random() - 0.5) * shake
-      camera.position.set(camX + CAM.x + j(), CAM.y + j(), CAM.z)
-      camera.lookAt(camX, 0.36, -0.04)
+      time += dt
+      cheer *= Math.exp(-dt * 1.1)
+      arena.update(time, Math.min(1, cheer))
+      menu = inMenu ? 1 : menu * Math.exp(-dt * 5)
+      const angle = 0.25 + Math.sin(time * 0.14) * 0.45
+      orbit.set(Math.sin(angle) * MENU.radius, MENU.y, Math.cos(angle) * MENU.radius)
+      camera.position.set(camX + CAM.x + j(), CAM.y + j(), CAM.z).lerp(orbit, menu)
+      target.set(camX, CAM.look, -0.04).lerp(drop.set(0, MENU.look, 0), menu)
+      camera.lookAt(target)
       punch *= Math.exp(-dt * 9)
       camera.fov = fov * (1 - punch)
       camera.updateProjectionMatrix()
@@ -153,8 +194,10 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
         jolt = toward * { block: 0.02, hit: 0.09, heavy: 0.15 }[kind]
         if (!calm) shake = Math.max(shake, { block: 0.01, hit: 0.03, heavy: 0.06 }[kind])
         burst.play(kind, mas.position)
+        if (kind === 'heavy') cheer = Math.max(cheer, 0.5)
       }
       if (e.type === 'cut' && !calm) shake = Math.max(shake, 0.05)
+      if (e.type === 'end') cheer = 1.8
       if (e.type === 'end' && e.winner !== null && e.reason !== 'warnings') {
         burst.play(e.reason === 'torn' ? 'final' : 'heavy', mas.position)
         if (!calm) {
@@ -163,12 +206,16 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
         }
       }
     },
+    setArena,
+    setMenu(on) {
+      inMenu = on
+    },
     resize(w, h) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       // На узком экране отодвигаем поле зрения, чтобы доска помещалась целиком.
-      fov = camera.aspect < 1.6 ? 34 * (1.6 / camera.aspect) ** 0.8 : 34
+      fov = camera.aspect < 1.6 ? FOV * (1.6 / camera.aspect) ** 0.8 : FOV
     },
     dispose() {
       renderer.dispose()

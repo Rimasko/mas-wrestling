@@ -1,20 +1,14 @@
 import {
-  BoxGeometry, CapsuleGeometry, CircleGeometry, Color, DataTexture, Group, Mesh, MeshBasicMaterial, MeshToonMaterial,
-  NearestFilter, RedFormat, SphereGeometry, Vector3,
+  BoxGeometry, CapsuleGeometry, CircleGeometry, Group, Mesh, SphereGeometry, Vector3,
 } from 'three'
 import type { Material } from 'three'
 import { solveTwoBone } from './ik.ts'
+import { flat, toon } from './materials.ts'
 
 const TORSO = 0.46
 const ARM = 0.33
 const LEG = 0.45
 const UP = new Vector3(0, 1, 0)
-
-const ramp = new DataTexture(new Uint8Array([90, 175, 255]), 3, 1, RedFormat)
-ramp.minFilter = ramp.magFilter = NearestFilter
-ramp.needsUpdate = true
-
-export const toon = (color: string) => new MeshToonMaterial({ color: new Color(color), gradientMap: ramp })
 
 export interface Pose {
   /** Положение вдоль доски и ход текущего шага 0…1 (1 — стоит). */
@@ -66,9 +60,7 @@ export class Mannequin {
       add(`knee${s}`, new SphereGeometry(0.066, 12, 10), joint)
       add(`foot${s}`, new BoxGeometry(0.1, 0.23, 0.065), joint)
     }
-    const flat = new MeshBasicMaterial({ color: '#0b0e15', transparent: true, opacity: 0.35, depthWrite: false })
-    flat.userData.outlineParameters = { visible: false }
-    this.shadow = new Mesh(new CircleGeometry(0.34, 28), flat)
+    this.shadow = new Mesh(new CircleGeometry(0.34, 28), flat({ color: '#0b0e15', transparent: true, opacity: 0.35, depthWrite: false }))
     this.shadow.rotation.x = -Math.PI / 2
     this.shadow.position.y = 0.006
     this.group.add(this.shadow)

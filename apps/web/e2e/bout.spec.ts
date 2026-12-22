@@ -123,3 +123,21 @@ test('потеря фокуса ставит паузу', async ({ page }) => {
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await expect(page.getByRole('heading', { name: 'Пауза' })).toBeVisible()
 })
+
+test('арену можно выбрать, выбор запоминается, бой идёт на каждой', async ({ page }) => {
+  for (const name of ['Спортзал', 'Ысыах', 'Профарена']) {
+    await page.getByRole('button', { name }).click()
+    await page.reload()
+    await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Лёгкий' }).click()
+    await phase(page, 'live')
+    await state(page, 's.fighters[1].balance = 0')
+    await expect(page.getByText('потерял баланс')).toBeVisible({ timeout: 20_000 })
+    await page.getByRole('button', { name: 'Меню' }).click()
+  }
+})
+test('меню помещается на маленьком телефоне', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  const menu = page.locator('.menu')
+  expect(await menu.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0)
+})

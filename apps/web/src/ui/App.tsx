@@ -2,12 +2,23 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BoutState, EndReason, Level, MatchState } from 'bout'
 import type { Game } from '../game.ts'
 import { bindKeyboard } from '../input/keyboard.ts'
+import { ARENAS } from '../scene/arenas/index.ts'
+import type { ArenaId } from '../scene/arenas/index.ts'
 import { createBoutView } from '../scene/view.ts'
+import type { BoutView } from '../scene/view.ts'
 import { Hud } from './Hud.tsx'
 import { Pad } from './Pad.tsx'
 import { tap } from './tap.ts'
 
 const LEVELS: [Level, string][] = [['easy', 'Лёгкий'], ['normal', 'Средний'], ['hard', 'Сильный']]
+const ARENA_KEY = 'mas.arena'
+const savedArena = (): ArenaId => {
+  try {
+    const id = localStorage.getItem(ARENA_KEY)
+    if (ARENAS.some(([a]) => a === id)) return id as ArenaId
+  } catch { /* хранилище может быть закрыто */ }
+  return 'pro'
+}
 const PORTRAIT = '(orientation: portrait) and (max-width: 640px)'
 
 const WIN: Record<EndReason, string> = {
@@ -25,11 +36,16 @@ const LOSE: Record<EndReason, string> = {
   time: '',
 }
 
-function Menu({ game, level }: { game: Game; level: Level }) {
+function Menu({ game, level, arena, setArena }: { game: Game; level: Level; arena: ArenaId; setArena: (id: ArenaId) => void }) {
   return (
     <div className="sheet menu">
       <h1>MAS</h1>
       <p className="lead">Перетяни соперника, вырви мас или сбей его с баланса. Начинай по команде «Чэ!». Бой до двух побед.</p>
+      <div className="arenas" role="group" aria-label="Арена">
+        {ARENAS.map(([id, label]) => (
+          <button key={id} aria-pressed={id === arena} onClick={() => setArena(id)}>{label}</button>
+        ))}
+      </div>
       <div className="levels" role="group" aria-label="Соперник">
         {LEVELS.map(([id, label]) => (
           <button key={id} className={id === level ? 'primary' : ''} onClick={() => game.start(id)}>{label}</button>
@@ -70,21 +86,24 @@ function Result({ game, match, bout }: { game: Game; match: MatchState; bout: Bo
 export function App({ game }: { game: Game }) {
   const { screen, paused, level, match, bout } = useSyncExternalStore(game.subscribe, game.getSnapshot)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const view = useRef<BoutView | null>(null)
+  const [arena, setArena] = useState(savedArena)
   const [failed, setFailed] = useState(false)
   const [portrait, setPortrait] = useState(() => matchMedia(PORTRAIT).matches)
 
   useEffect(() => {
-    let view: ReturnType<typeof createBoutView>
+    let v: BoutView
     try {
-      view = createBoutView(canvas.current!)
+      v = createBoutView(canvas.current!, savedArena())
+      view.current = v
     } catch (error) {
       console.error(error)
       setFailed(true)
       return
     }
-    game.onFrame = (s, dt) => view.update(s, dt)
-    game.onEvents.add(view.onEvent)
-    const resize = () => view.resize(window.innerWidth, window.innerHeight)
+    game.onFrame = (s, dt) => v.update(s, dt)
+    game.onEvents.add(v.onEvent)
+    const resize = () => v.resize(window.innerWidth, window.innerHeight)
     resize()
     window.addEventListener('resize', resize)
     let raf = requestAnimationFrame(function frame(now) {
@@ -95,11 +114,20 @@ export function App({ game }: { game: Game }) {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', resize)
       game.onFrame = null
-      game.onEvents.delete(view.onEvent)
-      view.dispose()
+      game.onEvents.delete(v.onEvent)
+      v.dispose()
+      view.current = null
     }
   }, [game])
 
+  const shownArena = useRef(arena)
+  useEffect(() => {
+    if (shownArena.current === arena) return
+    shownArena.current = arena
+    view.current?.setArena(arena)
+    try { localStorage.setItem(ARENA_KEY, arena) } catch { /* не страшно, спросим снова */ }
+  }, [arena])
+  useEffect(() => view.current?.setMenu(screen === 'menu'), [screen])
   useEffect(() => bindKeyboard(window, game.input), [game])
   useEffect(() => {
     const hide = () => { if (document.hidden) game.pause() }
@@ -131,7 +159,7 @@ export function App({ game }: { game: Game }) {
       <canvas ref={canvas} />
       {screen !== 'menu' && <Hud game={game} match={match} bout={bout} />}
       {screen === 'bout' && !paused && <Pad game={game} />}
-      {screen === 'menu' && <Menu game={game} level={level} />}
+      {screen === 'menu' && <Menu game={game} level={level} arena={arena} setArena={setArena} />}
       {screen === 'result' && <Result game={game} match={match} bout={bout} />}
       {paused && (
         <div className="sheet">

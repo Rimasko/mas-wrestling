@@ -1,18 +1,8 @@
-import { CanvasTexture, SRGBColorSpace } from 'three'
+import type { CanvasTexture } from 'three'
+import { paint } from './canvas.ts'
 
-/** Свой круглый орнамент по мотивам якутских завитков. Не повторяет эмблемы федераций. */
-export function ornamentTexture(color: string, background: string | null): CanvasTexture {
-  const size = 512
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const c = canvas.getContext('2d')!
-  c.translate(size / 2, size / 2)
-  if (background) {
-    c.fillStyle = background
-    c.beginPath()
-    c.arc(0, 0, size / 2, 0, Math.PI * 2)
-    c.fill()
-  }
+/** Свой круглый орнамент по мотивам якутских завитков, центр в (0, 0), радиус 243. Эмблемы федераций не повторяет. */
+export function drawOrnament(c: CanvasRenderingContext2D, color: string): void {
   c.strokeStyle = c.fillStyle = color
   c.lineCap = 'round'
   c.lineWidth = 14
@@ -45,8 +35,17 @@ export function ornamentTexture(color: string, background: string | null): Canva
   c.beginPath()
   c.arc(0, 0, 24, 0, Math.PI * 2)
   c.fill()
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
+}
+
+export function ornamentTexture(color: string, background: string | null): CanvasTexture {
+  return paint(512, 512, (c) => {
+    c.translate(256, 256)
+    if (background) {
+      c.fillStyle = background
+      c.beginPath()
+      c.arc(0, 0, 256, 0, Math.PI * 2)
+      c.fill()
+    }
+    drawOrnament(c, color)
+  })
 }
