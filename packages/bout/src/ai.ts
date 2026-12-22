@@ -16,6 +16,8 @@ export interface AiParams {
   guard: number
   /** Шанс дёрнуть просто так, для давления. */
   pressure: number
+  /** Шанс дёрнуть, когда видит, что соперник выдохся. */
+  punish: number
   /** Насколько предугадывает, куда соперник добежит за время задержки. */
   foresight: number
   /** Уходит отдыхать ниже первого числа, возвращается выше второго. */
@@ -23,9 +25,9 @@ export interface AiParams {
 }
 
 export const LEVELS: Record<Level, AiParams> = {
-  easy: { delay: 0.45, errorRate: 0.3, jerkChance: 0.15, sidestep: 0.05, guard: 0.03, pressure: 0.03, foresight: 0, rest: [12, 40] },
-  normal: { delay: 0.3, errorRate: 0.1, jerkChance: 0.45, sidestep: 0.12, guard: 0.06, pressure: 0.05, foresight: 0.5, rest: [20, 48] },
-  hard: { delay: 0.2, errorRate: 0.03, jerkChance: 0.75, sidestep: 0.16, guard: 0.06, pressure: 0.06, foresight: 1, rest: [30, 55] },
+  easy: { delay: 0.5, errorRate: 0.35, jerkChance: 0.05, sidestep: 0.03, guard: 0.02, pressure: 0.015, punish: 0.06, foresight: 0, rest: [12, 40] },
+  normal: { delay: 0.3, errorRate: 0.1, jerkChance: 0.45, sidestep: 0.12, guard: 0.06, pressure: 0.05, punish: 0.35, foresight: 0.5, rest: [20, 48] },
+  hard: { delay: 0.2, errorRate: 0.03, jerkChance: 0.75, sidestep: 0.16, guard: 0.06, pressure: 0.06, punish: 0.5, foresight: 1, rest: [30, 55] },
 }
 
 const THINK_EVERY = 0.1
@@ -107,7 +109,7 @@ export function createAi(side: Side, level: Level, seed: number, override: Parti
         hold = { pull: false, brace: me.balance < 40 }
         return { ...hold, jerk: false, step: me.queued === 0 ? (gap > 0 ? 1 : -1) : 0 }
       }
-      if (canJerk && !past.bracing && ((past.stepping && rng() < p.jerkChance) || (past.exhausted && rng() < 0.5))) {
+      if (canJerk && !past.bracing && ((past.stepping && rng() < p.jerkChance) || (past.exhausted && rng() < p.punish))) {
         return { ...hold, jerk: true, step: 0 }
       }
       if (run.steps > 0) {

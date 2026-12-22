@@ -112,7 +112,23 @@ function playerWins(make: typeof skilled, level: Level, count = 200) {
   return wins / count
 }
 it('убегать вместо погони невыгодно', () => {
-  for (const level of ['easy', 'normal', 'hard'] as const) expect(playerWins(runaway, level)).toBeLessThan(0.3)
+  for (const level of ['easy', 'normal', 'hard'] as const) expect(playerWins(runaway, level)).toBeLessThan(level === 'easy' ? 0.45 : 0.3)
+})
+it('новичок, который жмёт всё подряд, держится против лёгкого хотя бы 8 секунд', () => {
+  const times: number[] = []
+  for (let i = 1; i <= 100; i++) {
+    const s = createBout(i)
+    const ai = createAi(1, 'easy', i)
+    let n = 0
+    while (s.phase !== 'over') {
+      const live = s.phase === 'live'
+      if (live) n++
+      tickBout(s, [act({ pull: live, step: live && n % 18 === 0 ? (Math.floor(n / 72) % 2 ? -1 : 1) : 0 }), ai.decide(s)])
+    }
+    times.push(s.t)
+  }
+  times.sort((a, b) => a - b)
+  expect(times[50]).toBeGreaterThan(8)
 })
 it('умелому игроку лёгкий даётся легко, сильный — на равных', () => {
   const [easy, normal, hard] = (['easy', 'normal', 'hard'] as const).map((l) => playerWins(skilled, l))

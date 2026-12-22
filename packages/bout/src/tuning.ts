@@ -43,12 +43,12 @@ export const CUT_DAMAGE = 18
 export const EDGE_DAMAGE = 10
 
 // Выносливость
-export const COST_PULL = 8
+export const COST_PULL = 6.5
 export const COST_STEP = 4
 export const COST_RUN = 8
 export const COST_JERK = 12
 export const STAMINA_IDLE = 6
-export const STAMINA_BRACE = 14
+export const STAMINA_BRACE = 11
 export const STAMINA_MAX_DECAY = 1
 export const STAMINA_MAX_FLOOR = 60
 export const EXHAUSTED_UNTIL = 20

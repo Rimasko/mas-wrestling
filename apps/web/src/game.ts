@@ -21,7 +21,7 @@ export class Game {
   onFrame: ((s: BoutState, dt: number) => void) | null = null
   onEvents = new Set<(e: BoutEvent, s: BoutState) => void>()
 
-  private level: Level = 'normal'
+  private level: Level = 'easy'
   private screen: Screen = 'menu'
   private seed = (Math.random() * 2 ** 31) | 0
   private match = createMatch()
