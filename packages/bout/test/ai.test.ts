@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { createAi, createBout, tickBout } from '../src/index.ts'
 import type { EndReason, Level } from '../src/index.ts'
+import { runaway, skilled } from '../scripts/players.ts'
 import { act, idle, toLive } from './helpers.ts'
 
 function duel(a: Level, b: Level, count: number) {
@@ -98,4 +99,26 @@ it('однообразный бег не выигрывает у нормаль�
     if (s.winner === 0) wins++
   }
   expect(wins).toBeLessThan(50)
+})
+function playerWins(make: typeof skilled, level: Level, count = 200) {
+  let wins = 0
+  for (let i = 1; i <= count; i++) {
+    const s = createBout(i)
+    const me = make()
+    const ai = createAi(1, level, i * 2 + 1)
+    while (s.phase !== 'over') tickBout(s, [me.decide(s), ai.decide(s)])
+    if (s.winner === 0) wins++
+  }
+  return wins / count
+}
+it('убегать вместо погони невыгодно', () => {
+  for (const level of ['easy', 'normal', 'hard'] as const) expect(playerWins(runaway, level)).toBeLessThan(0.3)
+})
+it('умелому игроку лёгкий даётся легко, сильный — на равных', () => {
+  const [easy, normal, hard] = (['easy', 'normal', 'hard'] as const).map((l) => playerWins(skilled, l))
+  expect(easy).toBeGreaterThan(0.75)
+  expect(normal).toBeLessThan(easy - 0.08)
+  expect(hard).toBeLessThan(normal - 0.08)
+  expect(hard).toBeGreaterThan(0.2)
+  expect(hard).toBeLessThan(0.7)
 })

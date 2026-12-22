@@ -31,6 +31,8 @@ export interface Fighter {
   staminaMax: number
   exhausted: boolean
   jerkCooldown: number
+  /** Сколько ещё помнить нажатый рывок, пока идёт перезарядка. */
+  jerkWant: number
   pulling: boolean
   bracing: boolean
 }

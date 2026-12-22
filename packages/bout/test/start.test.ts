@@ -41,9 +41,10 @@ it('второе предупреждение — поражение', () => {
   expect(s.reason).toBe('warnings')
   expect(s.phase).toBe('over')
 })
-it('упор до команды разрешён, удержанная тяга — не фальстарт', () => {
+it('палец можно заранее положить на тягу или упор', () => {
   const s = createBout(1)
-  ticks(s, 10, act({ pull: true, brace: false }), act({ brace: true }))
+  ticks(s, 10)
+  ticks(s, 10, act({ pull: true }), act({ brace: true }))
   expect(s.warnings).toEqual([0, 0])
 })
 it('мгновенная реакция даёт 0.15', () => {

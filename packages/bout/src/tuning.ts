@@ -29,6 +29,8 @@ export const JERK_VS_EXHAUSTED = 1.5
 /** Рывок в упор: нападающий теряет баланс. */
 export const JERK_WHIFF = 14
 export const JERK_COOLDOWN = 0.8
+/** Рывок, нажатый чуть раньше конца перезарядки, сработает сам. */
+export const JERK_BUFFER = 0.15
 /** Сразу после рывка упор не держит. */
 export const JERK_OPEN = 0.25
 

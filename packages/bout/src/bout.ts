@@ -1,5 +1,5 @@
 import { newFighter, updateFeet, updateLead } from './footwork.ts'
-import { applyCut, applyJerk, pullForce, rampAt, spend, updateVitals } from './forces.ts'
+import { applyCut, applyJerk, canJerk, pullForce, rampAt, spend, updateVitals } from './forces.ts'
 import { createRng } from './rng.ts'
 import * as T from './tuning.ts'
 import type { BoutEvent, BoutState, EndReason, Intent, Side } from './types.ts'
@@ -30,14 +30,15 @@ export function tickBout(s: BoutState, intents: [Intent, Intent]): BoutEvent[] {
     s.prevPull[i] = pull
     return fresh
   })
-  if (s.phase === 'ready') tickReady(s, pressed, events)
+  if (s.phase === 'ready') tickReady(s, intents, events)
   else tickLive(s, intents, pressed, events)
   return events
 }
 
-function tickReady(s: BoutState, pressed: boolean[], events: BoutEvent[]): void {
+function tickReady(s: BoutState, intents: [Intent, Intent], events: BoutEvent[]): void {
   if (s.t < s.lockUntil) return
-  const early = SIDES.filter((i) => pressed[i])
+  // Пальцы можно заранее положить на «Тягу» и «Упор»: фальстарт — только шаг или рывок.
+  const early = SIDES.filter((i) => intents[i].jerk || intents[i].step !== 0)
   if (early.length > 0) {
     for (const side of early) {
       s.warnings[side]++
@@ -64,6 +65,7 @@ function tickLive(s: BoutState, intents: [Intent, Intent], pressed: boolean[], e
   const ramp = rampAt(s.t)
   const prevOffset = Math.abs(fighters[0].x - fighters[1].x)
 
+  const fires = [false, false]
   for (const i of SIDES) {
     const f = fighters[i]
     if (pressed[i] && !s.reacted[i]) {
@@ -71,7 +73,9 @@ function tickLive(s: BoutState, intents: [Intent, Intent], pressed: boolean[], e
       const bonus = T.REACTION_BONUS * Math.max(0, 1 - s.t / T.REACTION_WINDOW)
       s.mas += i === 0 ? bonus : -bonus
     }
-    const open = intents[i].jerk || f.jerkCooldown > T.JERK_COOLDOWN - T.JERK_OPEN
+    f.jerkWant = intents[i].jerk ? T.JERK_BUFFER : Math.max(0, f.jerkWant - T.DT)
+    fires[i] = f.jerkWant > 0 && canJerk(f)
+    const open = fires[i] || f.jerkCooldown > T.JERK_COOLDOWN - T.JERK_OPEN
     f.bracing = intents[i].brace && !open
     f.pulling = intents[i].pull && !intents[i].brace
   }
@@ -96,7 +100,8 @@ function tickLive(s: BoutState, intents: [Intent, Intent], pressed: boolean[], e
 
   // Рывки
   for (const i of SIDES) {
-    if (!intents[i].jerk) continue
+    if (!fires[i]) continue
+    fighters[i].jerkWant = 0
     const damage = applyJerk(fighters[i], fighters[other(i)], ramp)
     if (damage > 0) events.push({ type: 'jerk', side: i, damage })
   }

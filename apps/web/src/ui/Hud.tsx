@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { tuning } from 'bout'
 import type { BoutEvent, BoutState, MatchState, Side } from 'bout'
 import type { Game } from '../game.ts'
+import { tap } from './tap.ts'
 
 const BARS = [
   ['grip', 'Хват'],
@@ -59,7 +60,7 @@ export function Hud({ game, match, bout }: { game: Game; match: MatchState; bout
       time.textContent = s.phase === 'ready' ? '–' : String(Math.max(0, Math.ceil(tuning.TIME_LIMIT - s.t)))
       marker.style.left = `${50 - s.mas * 50}%`
       if (performance.now() > callUntil) {
-        call.textContent = s.phase === 'ready' ? 'Жди команду…' : ''
+        call.textContent = s.phase === 'ready' ? 'Жди «Чэ!»' : ''
         call.className = 'call wait'
       }
       raf = requestAnimationFrame(draw)
@@ -81,7 +82,7 @@ export function Hud({ game, match, bout }: { game: Game; match: MatchState; bout
     }
     const onEvent = (e: BoutEvent, s: BoutState) => {
       if (e.type === 'go') shout('Чэ!', 'go', 650)
-      if (e.type === 'falseStart') shout(e.side === 0 ? 'Рано! Предупреждение' : 'Соперник поспешил', 'warn', 900)
+      if (e.type === 'falseStart') shout(e.side === 0 ? 'Рано! Шаг и рывок — после «Чэ!»' : 'Соперник поспешил', 'warn', 900)
       if (e.type === 'jerk') {
         const target = s.fighters[e.side === 0 ? 1 : 0]
         if (target.bracing) pop(e.side, 'Рывок в упор')
@@ -106,7 +107,7 @@ export function Hud({ game, match, bout }: { game: Game; match: MatchState; bout
         <div className="mas" aria-hidden="true">
           <div className="marker" />
         </div>
-        <button className="pause" onClick={() => game.pause()} aria-label="Пауза">II</button>
+        <button className="pause" {...tap(() => game.pause())} aria-label="Пауза">II</button>
       </div>
       <Panel side={1} name="Соперник" wins={match.score[1]} />
       <div className="pops side0" />

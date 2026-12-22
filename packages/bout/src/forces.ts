@@ -14,9 +14,11 @@ export function pullForce(f: Fighter, isLead: boolean, offset: number): number {
   return force
 }
 
+export const canJerk = (f: Fighter) => f.jerkCooldown <= 0 && !f.exhausted && f.stamina >= T.COST_JERK
+
 /** Урон хвату; 0, если рывок сейчас недоступен. */
 export function applyJerk(from: Fighter, to: Fighter, ramp = 1): number {
-  if (from.jerkCooldown > 0 || from.exhausted || from.stamina < T.COST_JERK) return 0
+  if (!canJerk(from)) return 0
   let damage = T.JERK_DAMAGE * ramp
   if (to.bracing) {
     damage *= T.JERK_VS_BRACE

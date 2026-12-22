@@ -91,3 +91,17 @@ it('предупреждение переходит в следующую схв
   recordBout(m, over(0, 'warnings', [1, 2]))
   expect(m.warnings).toEqual([1, 0])
 })
+it('рывок, нажатый чуть раньше конца перезарядки, не теряется', () => {
+  const s = toLive()
+  s.fighters[0].jerkCooldown = 0.1
+  const events = [...ticks(s, 1, act({ jerk: true })), ...ticks(s, 10)]
+  expect(events.filter((e) => e.type === 'jerk')).toHaveLength(1)
+  s.fighters[0].jerkCooldown = 0.5
+  expect([...ticks(s, 1, act({ jerk: true })), ...ticks(s, 40)].filter((e) => e.type === 'jerk')).toHaveLength(0)
+})
+it('рывок на перезарядке не снимает упор', () => {
+  const s = toLive()
+  s.fighters[0].jerkCooldown = 0.5
+  ticks(s, 1, act({ jerk: true, brace: true }))
+  expect(s.fighters[0].bracing).toBe(true)
+})

@@ -91,3 +91,35 @@ test('кнопки управления не перекрывают друг д�
     }
   }
 })
+
+test('два пальца: тяга держится, вторым можно шагать и ставить паузу', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'настоящий мультитач эмулируется только через CDP')
+  await page.getByRole('button', { name: 'Лёгкий' }).click()
+  await phase(page, 'live')
+  const cdp = await page.context().newCDPSession(page)
+  const center = async (selector: string, id: number) => {
+    const b = (await page.locator(selector).boundingBox())!
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2, id }
+  }
+  const pull = await center('[data-action=pull]', 1)
+  const right = await center('[data-action=right]', 2)
+  const pause = await center('.pause', 3)
+  const touch = (type: 'touchStart' | 'touchEnd', touchPoints: object[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints } as never)
+  await touch('touchStart', [pull])
+  await touch('touchStart', [pull, right])
+  await expect.poll(() => state(page, 's.fighters[0].x')).toBeGreaterThan(0.1)
+  expect(await state(page, 's.fighters[0].pulling')).toBe(true)
+  // touchEnd через CDP поднимает все пальцы сразу
+  await touch('touchEnd', [])
+  await touch('touchStart', [pull])
+  await touch('touchStart', [pull, pause])
+  await touch('touchEnd', [])
+  await expect(page.getByRole('heading', { name: 'Пауза' })).toBeVisible()
+})
+
+test('потеря фокуса ставит паузу', async ({ page }) => {
+  await page.getByRole('button', { name: 'Средний' }).click()
+  await phase(page, 'live')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(page.getByRole('heading', { name: 'Пауза' })).toBeVisible()
+})

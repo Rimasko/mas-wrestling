@@ -18,12 +18,14 @@ export interface AiParams {
   pressure: number
   /** Насколько предугадывает, куда соперник добежит за время задержки. */
   foresight: number
+  /** Уходит отдыхать ниже первого числа, возвращается выше второго. */
+  rest: [number, number]
 }
 
 export const LEVELS: Record<Level, AiParams> = {
-  easy: { delay: 0.45, errorRate: 0.3, jerkChance: 0.15, sidestep: 0.05, guard: 0.03, pressure: 0.03, foresight: 0 },
-  normal: { delay: 0.3, errorRate: 0.15, jerkChance: 0.35, sidestep: 0.07, guard: 0.06, pressure: 0.05, foresight: 0.5 },
-  hard: { delay: 0.2, errorRate: 0.05, jerkChance: 0.6, sidestep: 0.08, guard: 0.06, pressure: 0.06, foresight: 1 },
+  easy: { delay: 0.45, errorRate: 0.3, jerkChance: 0.15, sidestep: 0.05, guard: 0.03, pressure: 0.03, foresight: 0, rest: [12, 40] },
+  normal: { delay: 0.3, errorRate: 0.1, jerkChance: 0.45, sidestep: 0.12, guard: 0.06, pressure: 0.05, foresight: 0.5, rest: [20, 48] },
+  hard: { delay: 0.2, errorRate: 0.03, jerkChance: 0.75, sidestep: 0.16, guard: 0.06, pressure: 0.06, foresight: 1, rest: [30, 55] },
 }
 
 const THINK_EVERY = 0.1
@@ -95,7 +97,7 @@ export function createAi(side: Side, level: Level, seed: number, override: Parti
         think = 0.2 + rng() * 0.4
         return { ...hold, jerk: false, step: 0 }
       }
-      if (me.exhausted || me.stamina < 15 || (hold.brace && guardLeft <= 0 && me.stamina < 45)) {
+      if (me.exhausted || me.stamina < p.rest[0] || (hold.brace && guardLeft <= 0 && me.stamina < p.rest[1])) {
         run.steps = 0
         brace()
         return { ...hold, jerk: false, step: 0 }

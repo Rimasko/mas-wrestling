@@ -1,4 +1,5 @@
 import { createAi, createBout, tickBout } from '../src/index.ts'
+import { runaway, skilled } from './players.ts'
 import type { Ai, BoutState, Intent, Level } from '../src/index.ts'
 
 type Maker = (seed: number, side: 0 | 1) => Ai
@@ -14,14 +15,8 @@ const makers: Record<string, Maker> = {
   'тяга и рывки': script((_, n) => ({ pull: true, jerk: n % 6 === 0 })),
   'только упор': script(() => ({ brace: true })),
   'бег туда-обратно': script((_, n) => ({ pull: true, step: n % 10 === 0 ? (Math.floor(n / 60) % 2 ? -1 : 1) : 0 })),
-  'игрок с головой': script((s, n) => {
-    const me = s.fighters[0]; const opp = s.fighters[1]; const gap = opp.x - me.x
-    if (me.exhausted || me.stamina < 20 || (me.bracing && me.stamina < 50)) return { brace: true }
-    if (s.lead === 1 && Math.abs(gap) > 0.12 && n % 12 === 0) return { step: gap > 0 ? 1 : -1 }
-    if (opp.stepLeft > 0 && me.jerkCooldown <= 0 && n % 5 === 0) return { jerk: true }
-    if (s.lead === null && me.stamina > 55 && n % 50 === 0) return { step: me.x > 0 ? -1 : 1, pull: true }
-    return { pull: true }
-  }),
+  'убегает от ведущего': runaway,
+  'умелый игрок': skilled,
   easy: ai('easy'), normal: ai('normal'), hard: ai('hard'),
 }
 
@@ -42,4 +37,4 @@ function duel(a: string, b: string, count = 300) {
 }
 for (const l of ['easy', 'normal', 'hard']) duel(l, l)
 duel('hard', 'easy'); duel('hard', 'normal'); duel('normal', 'easy')
-for (const name of Object.keys(makers).slice(0, 6)) for (const l of ['easy', 'normal', 'hard']) duel(name, l)
+for (const name of Object.keys(makers).slice(0, 7)) for (const l of ['easy', 'normal', 'hard']) duel(name, l)

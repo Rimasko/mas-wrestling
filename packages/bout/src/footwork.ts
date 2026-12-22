@@ -10,7 +10,7 @@ export function newFighter(): Fighter {
     x: 0, dx: 0, stepDir: 0, stepLeft: 0, stepDur: STEP_TIME, stepRun: false, lastStepDir: 0,
     queued: 0, queuedRun: false, lastTapDir: 0, sinceTap: 99,
     grip: 100, balance: 100, stamina: 100, staminaMax: 100,
-    exhausted: false, jerkCooldown: 0, pulling: false, bracing: false,
+    exhausted: false, jerkCooldown: 0, jerkWant: 0, pulling: false, bracing: false,
   }
 }
 
@@ -74,7 +74,8 @@ export function updateLead(prev: Side | null, a: Fighter, b: Fighter, prevOffset
   const gap = a.x - b.x
   const offset = Math.abs(gap)
   if (offset < LEAD_MIN) return null
-  if (offset <= prevOffset + EPS) return prev
+  // Отнять инициативу можно только догнав: бегство от ведущего её не даёт.
+  if (prev !== null || offset <= prevOffset + EPS) return prev
   const away = Math.sign(gap)
   const byA = a.dx * away
   const byB = -b.dx * away

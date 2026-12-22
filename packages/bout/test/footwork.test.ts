@@ -58,3 +58,6 @@ it('обессиленный не бежит', () => {
   expect(f.stepRun).toBe(false)
   expect(f.stepDur).toBeCloseTo(0.352)
 })
+it('убегая от ведущего, инициативу не отнять', () => {
+  expect(updateLead(1, at(0.32, 0.16), at(-0.16), 0.32)).toBe(1)
+})

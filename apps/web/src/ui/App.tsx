@@ -5,6 +5,7 @@ import { bindKeyboard } from '../input/keyboard.ts'
 import { createBoutView } from '../scene/view.ts'
 import { Hud } from './Hud.tsx'
 import { Pad } from './Pad.tsx'
+import { tap } from './tap.ts'
 
 const LEVELS: [Level, string][] = [['easy', 'Лёгкий'], ['normal', 'Средний'], ['hard', 'Сильный']]
 const PORTRAIT = '(orientation: portrait) and (max-width: 640px)'
@@ -28,7 +29,7 @@ function Menu({ game, level }: { game: Game; level: Level }) {
   return (
     <div className="sheet menu">
       <h1>MAS</h1>
-      <p className="lead">Перетяни соперника, вырви мас или сбей его с баланса. Бой до двух побед.</p>
+      <p className="lead">Перетяни соперника, вырви мас или сбей его с баланса. Начинай по команде «Чэ!». Бой до двух побед.</p>
       <div className="levels" role="group" aria-label="Соперник">
         {LEVELS.map(([id, label]) => (
           <button key={id} className={id === level ? 'primary' : ''} onClick={() => game.start(id)}>{label}</button>
@@ -57,10 +58,10 @@ function Result({ game, match, bout }: { game: Game; match: MatchState; bout: Bo
       <p className="score">{match.score[0]} : {match.score[1]}</p>
       <p className="lead">{text}</p>
       <div className="levels">
-        <button className="primary" autoFocus onClick={() => (match.over ? game.start() : game.nextBout())}>
+        <button className="primary" autoFocus {...tap(() => (match.over ? game.start() : game.nextBout()))}>
           {match.over ? 'Ещё раз' : 'Дальше'}
         </button>
-        <button onClick={() => game.toMenu()}>Меню</button>
+        <button {...tap(() => game.toMenu())}>Меню</button>
       </div>
     </div>
   )
@@ -112,11 +113,14 @@ export function App({ game }: { game: Game }) {
       setPortrait(query.matches)
       if (query.matches) game.pause()
     }
+    const blur = () => game.pause()
     document.addEventListener('visibilitychange', hide)
+    window.addEventListener('blur', blur)
     window.addEventListener('keydown', esc)
     query.addEventListener('change', turn)
     return () => {
       document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('blur', blur)
       window.removeEventListener('keydown', esc)
       query.removeEventListener('change', turn)
     }
@@ -133,7 +137,7 @@ export function App({ game }: { game: Game }) {
         <div className="sheet">
           <h2>Пауза</h2>
           <div className="levels">
-            <button className="primary" onClick={() => game.resume()}>Продолжить</button>
+            <button className="primary" {...tap(() => game.resume())}>Продолжить</button>
             <button onClick={() => { game.resume(); game.toMenu() }}>Меню</button>
           </div>
         </div>
