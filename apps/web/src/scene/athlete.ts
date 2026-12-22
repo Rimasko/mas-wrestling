@@ -6,13 +6,22 @@ import { shadowBlob } from './mannequin.ts'
 import type { Pose, Puppet } from './mannequin.ts'
 import { ramp } from './materials.ts'
 
-/** Рост модели из Meshy 1,9; в игре бойцы около 1,75 м. */
-const SCALE = 0.92
-const HIP = { y: 0.13, z: 0.6 }
-/** Пятка на полу, подошва на доске. */
-const ANKLE = { y: 0.052, z: 0.1 }
-/** Где мас лежит в ладони: вперёд от запястья и под кистью. */
-const PALM = { along: 0.066, under: 0.034 }
+/** Размеры, которые у каждого бойца свои. Метры, кроме scale и toe. */
+export interface Build {
+  /** Модели из Meshy ростом около 1,9: множитель задаёт рост в игре. */
+  scale: number
+  /** Таз сидящего: высота и расстояние до доски. */
+  hip: { y: number; z: number }
+  /** Лодыжка: пятка на полу, подошва на доске. */
+  ankle: { y: number; z: number }
+  /** Где мас лежит в ладони: вперёд от запястья и под кистью. */
+  palm: { along: number; under: number }
+  /** Насколько ноги расставлены от центра. */
+  stance: number
+  /** Куда смотрят носки на исходной модели: в игре стопы выпрямляем. */
+  toe: number
+}
+
 const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const
 /** Сгиб фаланг от ладони, радианы, нарастающим итогом: хват и раскрытая кисть. */
 const GRIP = [0.95, 2.35, 3.35]
@@ -64,9 +73,9 @@ export class Athlete implements Puppet {
   private facing: number
   private open = 0
 
-  constructor(asset: AthleteAsset, private side: 1 | -1) {
+  constructor(asset: AthleteAsset, private side: 1 | -1, private build: Build) {
     this.facing = -side
-    const material = new MeshToonMaterial({ map: asset.map, gradientMap: ramp })
+    const material = new MeshToonMaterial({ map: asset.map, gradientMap: ramp, color: '#dadada' })
     asset.scene.updateMatrixWorld(true)
     asset.scene.traverse((o) => {
       if (o instanceof Bone) {
@@ -78,13 +87,13 @@ export class Athlete implements Puppet {
         o.frustumCulled = false
       }
     })
-    asset.scene.scale.setScalar(SCALE)
+    asset.scene.scale.setScalar(this.build.scale)
     this.group.add(asset.scene, this.shadow)
   }
 
   setPose(p: Pose): void {
     const { side } = this
-    const hip = new Vector3(p.x, HIP.y + p.lift, side * (HIP.z - p.slide))
+    const hip = new Vector3(p.x, this.build.hip.y + p.lift, side * (this.build.hip.z - p.slide))
     const across = p.hands ? p.hands[1].clone().sub(p.hands[0]).normalize() : new Vector3(1, 0, 0)
     this.open += ((p.hands ? 0 : 1) - this.open) * 0.2
 
@@ -111,7 +120,7 @@ export class Athlete implements Puppet {
       const q = this.turn.get(name)!.clone().multiply(this.restQ.get(name)!)
       const parent = bone.parent instanceof Bone ? bone.parent.name : null
       if (parent) q.premultiply(this.turn.get(parent)!.clone().multiply(this.restQ.get(parent)!).invert())
-      else bone.position.copy(hip).divideScalar(SCALE)
+      else bone.position.copy(hip).divideScalar(this.build.scale)
       bone.quaternion.copy(q)
     }
   }
@@ -129,7 +138,7 @@ export class Athlete implements Puppet {
 
   /** Место сустава, жёстко связанного с уже поставленной костью. */
   private follow(parent: string, name: string): Vector3 {
-    const v = this.rest(parent, name).multiplyScalar(SCALE).applyQuaternion(this.turn.get(parent)!).add(this.place.get(parent)!)
+    const v = this.rest(parent, name).multiplyScalar(this.build.scale).applyQuaternion(this.turn.get(parent)!).add(this.place.get(parent)!)
     this.place.set(name, v)
     return v
   }
@@ -171,11 +180,11 @@ export class Athlete implements Puppet {
     dir.addScaledVector(across, -dir.dot(across)).normalize()
     const back = across.clone().cross(dir)
     if (back.y < 0) back.negate()
-    return { at: grip.clone().addScaledVector(dir, -PALM.along).addScaledVector(back, PALM.under), dir, back }
+    return { at: grip.clone().addScaledVector(dir, -this.build.palm.along).addScaledVector(back, this.build.palm.under), dir, back }
   }
 
   private miss(hands: [Vector3, Vector3], across: Vector3): number {
-    const max = (this.rest('upperL', 'foreL').length() + this.rest('foreL', 'handL').length()) * SCALE - 0.012
+    const max = (this.rest('upperL', 'foreL').length() + this.rest('foreL', 'handL').length()) * this.build.scale - 0.012
     let miss = 0
     for (const s of [-1, 1] as const) {
       const shoulder = this.place.get(`upper${s * this.side > 0 ? 'R' : 'L'}`)!
@@ -193,7 +202,7 @@ export class Athlete implements Puppet {
     const upper = this.rest(`upper${tag}`, `fore${tag}`)
     const fore = this.rest(`fore${tag}`, `hand${tag}`)
     const pole = new Vector3(s * 0.75, -0.75, side * 0.2)
-    const ik = solveTwoBone(shoulder, w?.at ?? free, pole, upper.length() * SCALE, fore.length() * SCALE)
+    const ik = solveTwoBone(shoulder, w?.at ?? free, pole, upper.length() * this.build.scale, fore.length() * this.build.scale)
     const back = new Vector3(0, 0, -1)
     const elbow = pole.clone().normalize()
     const foreDir = ik.end.clone().sub(ik.joint)
@@ -229,20 +238,18 @@ export class Athlete implements Puppet {
     const shin = this.rest(`shin${tag}`, `foot${tag}`)
     // Первой идёт нога со стороны движения, вторая приставляется.
     const t = Math.min(1, Math.max(0, p.stepDir === s ? p.stepProgress * 2 : p.stepProgress * 2 - 1))
-    const x = p.x + p.stepDir * p.stepLen * (t - p.stepProgress) + s * 0.13
+    const x = p.x + p.stepDir * p.stepLen * (t - p.stepProgress) + s * this.build.stance
     const lift = Math.sin(t * Math.PI) * 0.09
-    const ankle = new Vector3(x, ANKLE.y + lift, side * (ANKLE.z + lift * 0.5))
+    const ankle = new Vector3(x, this.build.ankle.y + lift, side * (this.build.ankle.z + lift * 0.5))
     const pole = new Vector3(s * 0.35, 1, 0)
-    const ik = solveTwoBone(hip, ankle, pole, thigh.length() * SCALE, shin.length() * SCALE)
+    const ik = solveTwoBone(hip, ankle, pole, thigh.length() * this.build.scale, shin.length() * this.build.scale)
     const front = new Vector3(0, 0, 1)
     this.aim(`thigh${tag}`, thigh, front, ik.joint.clone().sub(hip), pole)
     this.aim(`shin${tag}`, shin, front, ik.end.clone().sub(ik.joint), pole)
     this.aim(`foot${tag}`, this.restToe(tag), new Vector3(0, -1, 0), new Vector3(s * 0.08, 1, side * 0.1), new Vector3(0, 0, facing))
   }
 
-  /** Стопы на модели развёрнуты наружу, в игре их выпрямляем. */
   private restToe(tag: Tag): Vector3 {
-    return new Vector3(tag === 'R' ? -0.46 : 0.46, 0, 0.89)
+    return new Vector3(Math.sin(this.build.toe) * (tag === 'R' ? -1 : 1), 0, Math.cos(this.build.toe))
   }
 }
-

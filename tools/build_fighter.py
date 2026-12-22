@@ -2,10 +2,13 @@
 
 pip install bpy numpy pillow scipy
 python tools/build_fighter.py исходник.glb apps/web/src/assets/ayaal [треугольников]
+Суставы берёт из tools/fighters/ayaal.json (имя по выходному файлу).
 Пишет ayaal.glb (сетка, скелет, веса, без картинок) и ayaal.jpg (цвет).
 """
+import json
 import math
 import sys
+from pathlib import Path
 
 import bpy
 import numpy as np
@@ -17,21 +20,11 @@ from scipy.ndimage import distance_transform_edt
 SRC, OUT = sys.argv[1], sys.argv[2]
 TRIS = int(sys.argv[3]) if len(sys.argv) > 3 else 20000
 
-# Суставы правой стороны бойца (x < 0) в осях исходника: x, z. Глубина находится лучом.
-MID = {'hips': (0, 0.0), 'spine': (0, 0.14), 'chest': (0, 0.32), 'neck': (0, 0.585), 'head': (0, 0.665), 'top': (0, 0.94)}
-LIMB = {
-    'clav': (-0.045, 0.53), 'upper': (-0.222, 0.505), 'fore': (-0.345, 0.268), 'hand': (-0.488, 0.032),
-    'thigh': (-0.108, -0.05), 'shin': (-0.158, -0.44), 'foot': (-0.18, -0.86), 'toe': (-0.245, -0.925),
-}
-FINGERS = {
-    'index': [(-0.517, -0.052), (-0.529, -0.098), (-0.538, -0.130), (-0.546, -0.158)],
-    'middle': [(-0.537, -0.046), (-0.560, -0.095), (-0.573, -0.127), (-0.586, -0.155)],
-    'ring': [(-0.557, -0.038), (-0.580, -0.080), (-0.592, -0.107), (-0.603, -0.132)],
-    'pinky': [(-0.567, -0.030), (-0.586, -0.058), (-0.597, -0.076), (-0.608, -0.092)],
-    'thumb': [(-0.466, -0.015), (-0.453, -0.066), (-0.452, -0.110)],
-}
-# Где середина между передней и задней стенкой — не сустав.
-DEPTH = {'thigh': 0.02, 'clav': 0.02, 'toe': -0.12, 'spine': 0.03, 'hips': 0.03, 'chest': 0.05, 'neck': 0.045, 'head': 0.03, 'top': 0.0}
+# Суставы правой стороны бойца (x < 0) в осях исходника: x, z. Глубина находится лучом,
+# а в depth задана там, где середина между стенками тела не сустав.
+SPEC = json.loads((Path(__file__).parent / 'fighters' / (Path(OUT).name + '.json')).read_text())
+MID = {k: (0, z) for k, z in SPEC['mid'].items()}
+LIMB, FINGERS, DEPTH, SOFT = SPEC['limb'], SPEC['fingers'], SPEC['depth'], SPEC['soft']
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -215,7 +208,10 @@ for v in body.data.vertices:
         W[v.index, g.group] = g.weight
 edges = np.array([e.vertices[:] for e in body.data.edges])
 at = np.array([v.co[:] for v in body.data.vertices])
-soft = ((np.abs(at[:, 0]) < 0.3) & (at[:, 2] > -0.24) & (at[:, 2] < 0.12)) | ((np.abs(np.abs(at[:, 0]) - 0.2) < 0.06) & (at[:, 2] > 0.36) & (at[:, 2] < 0.6))
+hx, h0, h1 = SOFT['hip']
+ax, a0, a1 = SOFT['armpit']
+side = np.abs(at[:, 0])
+soft = ((side < hx) & (at[:, 2] > h0) & (at[:, 2] < h1)) | ((np.abs(side - ax) < 0.06) & (at[:, 2] > a0) & (at[:, 2] < a1))
 count = np.bincount(edges.ravel(), minlength=n)[:, None]
 for _ in range(14):
     near_sum = np.zeros_like(W)
@@ -226,7 +222,7 @@ for i in np.where(soft)[0]:
     for g in np.where(W[i] > 0.004)[0]:
         body.vertex_groups[int(g)].add([int(i)], float(W[i, g]), 'REPLACE')
 
-# Узел пояса: в исходнике его нет, а камера смотрит в спину.
+# Узел пояса Айаала: в исходнике его нет, а камера смотрит в спину.
 uv = body.data.uv_layers.active.data
 white = min(body.data.polygons, key=lambda p: (p.center - Vector((0, 0.11, 0.11))).length)
 spot = sum((uv[l].uv for l in white.loop_indices), Vector((0, 0))) / 3
@@ -251,17 +247,19 @@ def strip(path, width, thick):
 
 
 extra = []
-for s in (1, -1):
+for s in (1, -1) if SPEC['sash_knot'] else ():
     path = [(0.0, back + 0.012, 0.105), (s * 0.03, back + 0.022, 0.082), (s * 0.052, back + 0.034, 0.035), (s * 0.066, back + 0.046, -0.02), (s * 0.072, back + 0.05, -0.06)]
     v, f = strip(path, [0.026, 0.036, 0.046, 0.052, 0.05], 0.009)
     me = bpy.data.meshes.new('tail')
     me.from_pydata(v, [], f)
     extra.append(bpy.data.objects.new('tail', me))
-bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1, location=(0, back + 0.012, 0.105))
-knot = bpy.context.object
-knot.scale = (0.03, 0.02, 0.029)
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-extra.append(knot)
+knot = None
+if SPEC['sash_knot']:
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1, location=(0, back + 0.012, 0.105))
+    knot = bpy.context.object
+    knot.scale = (0.03, 0.02, 0.029)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    extra.append(knot)
 for o in extra:
     if o.name not in scene.collection.objects:
         scene.collection.objects.link(o)
