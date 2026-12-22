@@ -14,7 +14,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 JOBS = {
     'stands': ((0, 0.1, 1, 1), (2048, 1024), 84),
     'mat': ((0.01, 0.01, 0.99, 0.99), (1024, 1024), 90),
-    'wood': ((0.01, 0.4, 0.99, 0.607), (1024, 128), 82),
+    'wood': ((0.01, 0.28, 0.99, 0.62), (1024, 128), 88),
 }
 for name, (box, size, quality) in JOBS.items():
     path = SRC / f'{name}.jpeg'

@@ -3,6 +3,7 @@ import type { BufferGeometry, Material } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import matImage from '../assets/arena/mat.webp'
+import woodImage from '../assets/arena/wood.webp'
 import { paint, swapIn } from './canvas.ts'
 import { flat, toon } from './materials.ts'
 import { ornamentTexture } from './ornament.ts'
@@ -68,7 +69,7 @@ const vinyl = () => paint(512, 512, (c, w, h) => {
 /** Доска 2 м × 24 см: дерево посередине, крашеные концы, каждая сторона своего цвета. */
 function createBoard(): Group {
   const board = new Group()
-  const map = wood()
+  const map = swapIn(wood(), woodImage)
   const plain = toon('#ffffff')
   const blue = toon(BLUE)
   const red = toon(RED)
@@ -138,6 +139,11 @@ export function createPlatform(matBlue: string, matRed: string): Group {
   for (const [color, s] of [[matBlue, 1], [matRed, -1]] as const) {
     group.add(new Mesh(mats(s), flat({ color: new Color(color), map, vertexColors: true })))
   }
+  // Тёмная подложка: в щелях между скруглёнными углами не просвечивает соседний цвет
+  const gap = new Mesh(new PlaneGeometry(PLATFORM - 0.05, PLATFORM - 0.05), flat({ color: '#18233a' }))
+  gap.rotation.x = -Math.PI / 2
+  gap.position.y = -0.016
+  group.add(gap)
   const circle = new Mesh(
     new CircleGeometry(1.6, 56),
     flat({ map: ornamentTexture('#ffffff', null), transparent: true, opacity: 0.1, depthWrite: false }),
