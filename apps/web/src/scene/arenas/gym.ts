@@ -131,5 +131,5 @@ export function createGym(): Arena {
     { x: 3.1, z: -1.9, y: -0.1, top: '#e9ebef', bottom: '#26304a' },
   ])
   group.add(team.group)
-  return { group, background: new Color('#d9ccb0'), fog: null, update: (time, cheer) => team.update(time, cheer) }
+  return { group, key: sun, background: new Color('#d9ccb0'), fog: null, update: (time, cheer) => team.update(time, cheer) }
 }

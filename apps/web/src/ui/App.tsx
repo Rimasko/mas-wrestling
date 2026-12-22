@@ -5,7 +5,7 @@ import { bindKeyboard } from '../input/keyboard.ts'
 import { ARENAS } from '../scene/arenas/index.ts'
 import type { ArenaId } from '../scene/arenas/index.ts'
 import { createBoutView } from '../scene/view.ts'
-import type { BoutView } from '../scene/view.ts'
+import type { BoutView, Quality } from '../scene/view.ts'
 import { Hud } from './Hud.tsx'
 import { Pad } from './Pad.tsx'
 import { tap } from './tap.ts'
@@ -18,6 +18,10 @@ const savedArena = (): ArenaId => {
     if (ARENAS.some(([a]) => a === id)) return id as ArenaId
   } catch { /* хранилище может быть закрыто */ }
   return 'pro'
+}
+const QUALITY_KEY = 'mas.quality'
+const savedQuality = (): Quality => {
+  try { return localStorage.getItem(QUALITY_KEY) === 'low' ? 'low' : 'high' } catch { return 'high' }
 }
 const PORTRAIT = '(orientation: portrait) and (max-width: 640px)'
 
@@ -36,7 +40,16 @@ const LOSE: Record<EndReason, string> = {
   time: '',
 }
 
-function Menu({ game, level, arena, setArena }: { game: Game; level: Level; arena: ArenaId; setArena: (id: ArenaId) => void }) {
+interface MenuProps {
+  game: Game
+  level: Level
+  arena: ArenaId
+  setArena: (id: ArenaId) => void
+  quality: Quality
+  setQuality: (q: Quality) => void
+}
+
+function Menu({ game, level, arena, setArena, quality, setQuality }: MenuProps) {
   return (
     <div className="sheet menu">
       <h1>MAS</h1>
@@ -57,6 +70,9 @@ function Menu({ game, level, arena, setArena }: { game: Game; level: Level; aren
         <div><dt>◀ ▶ <kbd>A</kbd><kbd>D</kbd></dt><dd>Шаг. Сбоку тянешь сильнее. Он ушёл — догоняй.</dd></div>
         <div><dt>Рывок <kbd>K</kbd></dt><dd>Бей, когда соперник шагает.</dd></div>
       </dl>
+      <button className="toggle" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')}>
+        Графика: {quality === 'high' ? 'полная' : 'простая'}
+      </button>
     </div>
   )
 }
@@ -88,13 +104,14 @@ export function App({ game }: { game: Game }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<BoutView | null>(null)
   const [arena, setArena] = useState(savedArena)
+  const [quality, setQuality] = useState(savedQuality)
   const [failed, setFailed] = useState(false)
   const [portrait, setPortrait] = useState(() => matchMedia(PORTRAIT).matches)
 
   useEffect(() => {
     let v: BoutView
     try {
-      v = createBoutView(canvas.current!, savedArena())
+      v = createBoutView(canvas.current!, savedArena(), savedQuality())
       view.current = v
     } catch (error) {
       console.error(error)
@@ -127,6 +144,13 @@ export function App({ game }: { game: Game }) {
     view.current?.setArena(arena)
     try { localStorage.setItem(ARENA_KEY, arena) } catch { /* не страшно, спросим снова */ }
   }, [arena])
+  const shownQuality = useRef(quality)
+  useEffect(() => {
+    if (shownQuality.current === quality) return
+    shownQuality.current = quality
+    view.current?.setQuality(quality)
+    try { localStorage.setItem(QUALITY_KEY, quality) } catch { /* не страшно */ }
+  }, [quality])
   useEffect(() => view.current?.setMenu(screen === 'menu'), [screen])
   useEffect(() => bindKeyboard(window, game.input), [game])
   useEffect(() => {
@@ -159,7 +183,7 @@ export function App({ game }: { game: Game }) {
       <canvas ref={canvas} />
       {screen !== 'menu' && <Hud game={game} match={match} bout={bout} />}
       {screen === 'bout' && !paused && <Pad game={game} />}
-      {screen === 'menu' && <Menu game={game} level={level} arena={arena} setArena={setArena} />}
+      {screen === 'menu' && <Menu game={game} level={level} arena={arena} setArena={setArena} quality={quality} setQuality={setQuality} />}
       {screen === 'result' && <Result game={game} match={match} bout={bout} />}
       {paused && (
         <div className="sheet">

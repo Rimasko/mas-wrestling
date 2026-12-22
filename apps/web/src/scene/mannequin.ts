@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, CapsuleGeometry, CircleGeometry, Group, Mesh, SphereGeometry, Vector3,
+  BoxGeometry, CapsuleGeometry, DataTexture, LinearFilter, PlaneGeometry, Group, Mesh, SphereGeometry, Vector3,
 } from 'three'
 import type { Material } from 'three'
 import { solveTwoBone } from './ik.ts'
@@ -34,9 +34,23 @@ export interface Puppet {
   setPose(p: Pose): void
 }
 
-/** Мягкое пятно тени под сидящим. */
+/** Белое в центре, чёрное по краю. */
+const falloff = (() => {
+  const n = 32
+  const px = new Uint8Array(n * n * 4)
+  for (let i = 0; i < n * n; i++) {
+    const r = Math.hypot((i % n) - (n - 1) / 2, Math.floor(i / n) - (n - 1) / 2) / (n / 2)
+    px.fill(255 * Math.max(0, 1 - r) ** 1.4, i * 4, i * 4 + 4)
+  }
+  const t = new DataTexture(px, n, n)
+  t.magFilter = LinearFilter
+  t.needsUpdate = true
+  return t
+})()
+
+/** Мягкое пятно под сидящим: контакт с матом, а направление даёт настоящая тень. */
 export function shadowBlob(): Mesh {
-  const blob = new Mesh(new CircleGeometry(0.34, 28), flat({ color: '#0b0e15', transparent: true, opacity: 0.35, depthWrite: false }))
+  const blob = new Mesh(new PlaneGeometry(1.1, 1.1), flat({ color: '#05080f', alphaMap: falloff, transparent: true, opacity: 0.55, depthWrite: false }))
   blob.rotation.x = -Math.PI / 2
   blob.position.y = 0.006
   return blob

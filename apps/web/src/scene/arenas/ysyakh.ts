@@ -178,7 +178,7 @@ export function createYsyakh(): Arena {
   group.add(crowd.group)
 
   return {
-    group, background: new Color(HAZE), fog: new Fog(HAZE, 16, 42),
+    group, key: sun, background: new Color(HAZE), fog: new Fog(HAZE, 16, 42),
     update(time, cheer) {
       crowd.update(time, cheer)
       for (const { mesh, phase } of ribbons) mesh.rotation.x = Math.sin(time * 2.6 + phase) * 0.45 + 0.2

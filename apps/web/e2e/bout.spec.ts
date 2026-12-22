@@ -136,6 +136,14 @@ test('арену можно выбрать, выбор запоминается,
     await page.getByRole('button', { name: 'Меню' }).click()
   }
 })
+test('простая графика включается и запоминается', async ({ page }) => {
+  await page.getByRole('button', { name: 'Графика: полная' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Графика: простая' })).toBeVisible()
+  await page.getByRole('button', { name: 'Лёгкий' }).click()
+  await phase(page, 'live')
+})
+
 test('меню помещается на маленьком телефоне', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 })
   const menu = page.locator('.menu')

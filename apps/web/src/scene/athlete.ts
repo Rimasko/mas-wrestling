@@ -85,6 +85,7 @@ export class Athlete implements Puppet {
       } else if (o instanceof SkinnedMesh) {
         o.material = material
         o.frustumCulled = false
+        o.castShadow = true
       }
     })
     asset.scene.scale.setScalar(this.build.scale)

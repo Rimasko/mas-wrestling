@@ -1,4 +1,4 @@
-import { CylinderGeometry, InstancedMesh, Mesh, PerspectiveCamera, Points, Scene, Vector3, WebGLRenderer } from 'three'
+import { CylinderGeometry, InstancedMesh, Mesh, PCFShadowMap, PerspectiveCamera, Points, Scene, Vector3, WebGLRenderer } from 'three'
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
 import { tuning } from 'bout'
 import type { BoutEvent, BoutState, Fighter, Side } from 'bout'
@@ -11,7 +11,11 @@ import type { Puppet } from './mannequin.ts'
 import { toon } from './materials.ts'
 import { AYAAL, CHAMPION } from './roster.ts'
 
+/** Простая графика: без теней, лучей и пыли, меньше точек на экране. */
+export type Quality = 'high' | 'low'
+
 export interface BoutView {
+  setQuality(q: Quality): void
   update(s: BoutState, dt: number): void
   onEvent(e: BoutEvent, s: BoutState): void
   setArena(id: ArenaId): void
@@ -35,12 +39,16 @@ interface Body {
   kick: number
 }
 
-export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId): BoutView {
+export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, startQuality: Quality): BoutView {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const effect = new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.05, 0.07, 0.11] })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
   const scene = new Scene()
   const camera = new PerspectiveCamera(FOV, 2, 0.1, 40)
   let arena: Arena
+  let quality = startQuality
+  let size: [number, number] = [1, 1]
   let time = 0
   let cheer = 0
   let menu = 1
@@ -60,6 +68,7 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId): Bou
     }).catch((e: unknown) => console.error('Модель бойца не загрузилась', e))
   }
   const mas = new Mesh(new CylinderGeometry(0.024, 0.024, 0.5, 14), toon('#f2dcae'))
+  mas.castShadow = true
   scene.add(mas)
 
   const body: [Body, Body] = [{ lean: 0.3, roll: 0, kick: 0 }, { lean: 0.3, roll: 0, kick: 0 }]
@@ -80,6 +89,7 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId): Bou
   function setArena(id: ArenaId): void {
     if (arena) {
       scene.remove(arena.group)
+      arena.key.shadow.dispose()
       arena.group.traverse((o) => {
         if (!(o instanceof Mesh || o instanceof Points)) return
         o.geometry.dispose()
@@ -91,9 +101,24 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId): Bou
       })
     }
     arena = createArena(id)
+    const { shadow } = arena.key
+    shadow.mapSize.set(1024, 1024)
+    shadow.radius = 3
+    shadow.bias = -0.0006
+    shadow.normalBias = 0.01
+    Object.assign(shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 1, far: 14 })
     scene.add(arena.group)
     scene.background = arena.background
     scene.fog = arena.fog
+    applyQuality()
+  }
+  function applyQuality(): void {
+    arena.key.castShadow = quality === 'high'
+    arena.group.traverse((o) => {
+      if (o.userData.extra) o.visible = quality === 'high'
+    })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.25))
+    renderer.setSize(...size, false)
   }
   setArena(arenaId)
 
@@ -219,12 +244,16 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId): Bou
       }
     },
     setArena,
+    setQuality(q) {
+      quality = q
+      applyQuality()
+    },
     setMenu(on) {
       inMenu = on
     },
     resize(w, h) {
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-      renderer.setSize(w, h, false)
+      size = [w, h]
+      applyQuality()
       camera.aspect = w / h
       // На узком экране отодвигаем поле зрения, чтобы доска помещалась целиком.
       fov = camera.aspect < 1.6 ? FOV * (1.6 / camera.aspect) ** 0.8 : FOV
