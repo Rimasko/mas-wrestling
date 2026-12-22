@@ -12,6 +12,8 @@ export interface Build {
   scale: number
   /** Таз сидящего: высота и расстояние до доски. */
   hip: { y: number; z: number }
+  /** Ближе и дальше этого от доски таз не уходит: колени сложены и ноги прямые. */
+  reach: [number, number]
   /** Лодыжка: пятка на полу, подошва на доске. */
   ankle: { y: number; z: number }
   /** Где мас лежит в ладони: вперёд от запястья и под кистью. */
@@ -58,6 +60,8 @@ const basis = (dir: Vector3, pole: Vector3): Quaternion => {
   const y = pole.clone().addScaledVector(x, -pole.dot(x)).normalize()
   return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, x.clone().cross(y)))
 }
+const Y = new Vector3(0, 1, 0)
+const Z = new Vector3(0, 0, 1)
 const mix = (a: Vector3, b: Vector3, t: number) => a.clone().lerp(b, t)
 
 /** Боец со скелетом: та же поза, что у манекена, но сетка гнётся по костям. */
@@ -72,9 +76,12 @@ export class Athlete implements Puppet {
   private shadow = shadowBlob()
   private facing: number
   private open = 0
+  /** Расстояние от таза до доски в последней позе с масом. */
+  private seat: number
 
   constructor(asset: AthleteAsset, private side: 1 | -1, private build: Build) {
     this.facing = -side
+    this.seat = build.hip.z
     const material = new MeshToonMaterial({ map: asset.map, gradientMap: ramp, color: '#dadada' })
     asset.scene.updateMatrixWorld(true)
     asset.scene.traverse((o) => {
@@ -94,21 +101,15 @@ export class Athlete implements Puppet {
 
   setPose(p: Pose): void {
     const { side } = this
-    const hip = new Vector3(p.x, this.build.hip.y + p.lift, side * (this.build.hip.z - p.slide))
+    const hip = new Vector3(p.x, this.build.hip.y + p.lift, 0)
     const across = p.hands ? p.hands[1].clone().sub(p.hands[0]).normalize() : new Vector3(1, 0, 0)
     this.open += ((p.hands ? 0 : 1) - this.open) * 0.2
 
-    let lean = p.lean
-    this.spine(hip, lean, p.roll)
-    if (p.hands) {
-      // Тянемся корпусом за масом, пока обе руки не достанут; остаток добирает таз.
-      while (this.miss(p.hands, across) > 0 && lean < 1.2) this.spine(hip, (lean += 0.03), p.roll)
-      const miss = this.miss(p.hands, across)
-      if (miss > 0) {
-        const mid = mix(p.hands[0], p.hands[1], 0.5)
-        hip.add(mid.sub(this.place.get('chest')!).setY(0).setLength(miss + 0.02))
-        this.spine(hip, lean, p.roll)
-      }
+    if (p.hands) this.hold(hip, p, p.hands, across)
+    else {
+      // Мас отпущен: тело уходит оттуда, где его держали руки.
+      hip.z = side * (this.seat - p.slide)
+      this.spine(hip, p.lean, p.roll, 0)
     }
     this.shadow.position.set(hip.x, this.shadow.position.y, hip.z)
 
@@ -124,6 +125,57 @@ export class Athlete implements Puppet {
       else bone.position.copy(hip).divideScalar(this.build.scale)
       bone.quaternion.copy(q)
     }
+  }
+
+  /**
+   * Поза с масом в руках. Руки почти прямые, поэтому расстояние от плеч до маса постоянно, а таз и наклон
+   * спины подстраиваются: мас идёт ко мне — ложусь назад и выпрямляю ноги, от меня — тянет вперёд за собой.
+   */
+  private hold(hip: Vector3, p: Pose, hands: [Vector3, Vector3], across: Vector3): void {
+    const { side, build } = this
+    const mid = mix(hands[0], hands[1], 0.5)
+    const yaw = Math.max(-0.5, Math.min(0.5, Math.atan2(mid.x - p.x, 0.75)))
+    // Чем сильнее тянет назад, тем прямее руки; в упоре локти чуть согнуты.
+    const taut = this.armLength() * (p.lean < 0 ? 0.99 : 0.965)
+    const torso = this.rest('hips', 'upperL').y * build.scale
+    let lean = p.lean
+    let seat = build.hip.z
+    for (let i = 0; i < 7; i++) {
+      hip.z = side * seat
+      this.spine(hip, lean, p.roll, yaw)
+      const gap = this.gap(hands, across, taut)
+      // Сначала двигается таз, сколько позволяют ноги, остаток добирает спина.
+      const next = Math.min(build.reach[1], Math.max(build.reach[0], seat - gap))
+      const rest = seat - gap - next
+      seat = next
+      lean = Math.max(-1, Math.min(1.05, lean - rest / (torso * Math.max(0.45, Math.cos(lean)))))
+    }
+    hip.z = side * seat
+    this.spine(hip, lean, p.roll, yaw)
+    const left = this.gap(hands, across, this.armLength() * 0.995)
+    if (left > 0) {
+      // Дальше не согнуться: мас утаскивает с места, таз отрывается от пола.
+      hip.z -= side * left
+      hip.y += Math.min(0.32, left * 0.9)
+      this.spine(hip, lean, p.roll, yaw)
+    }
+    this.seat = side * hip.z
+  }
+
+  private armLength(): number {
+    return (this.rest('upperL', 'foreL').length() + this.rest('foreL', 'handL').length()) * this.build.scale
+  }
+
+  /** Насколько плечи дальше от маса, чем достают руки длиной `reach`, вдоль поля; минус — ближе. */
+  private gap(hands: [Vector3, Vector3], across: Vector3, reach: number): number {
+    let gap = -Infinity
+    for (const s of [-1, 1] as const) {
+      const shoulder = this.place.get(`upper${s * this.side > 0 ? 'R' : 'L'}`)!
+      const { at } = this.wrist(shoulder, hands[s < 0 ? 0 : 1], across)
+      const flat = Math.sqrt(Math.max(0.01, reach * reach - (shoulder.y - at.y) ** 2 - (shoulder.x - at.x) ** 2))
+      gap = Math.max(gap, this.side * (shoulder.z - at.z) - flat)
+    }
+    return gap
   }
 
   /** Поворачивает кость так, чтобы направление и «верх» из покоя совпали с нужными. */
@@ -144,28 +196,27 @@ export class Athlete implements Puppet {
     return v
   }
 
-  private spine(hip: Vector3, lean: number, roll: number): void {
+  private spine(hip: Vector3, lean: number, roll: number, yaw: number): void {
     const { facing } = this
-    const up = (a: number) => new Vector3(Math.sin(roll), Math.cos(a) * Math.cos(roll), Math.sin(a) * Math.cos(roll) * facing)
-    const front = (a: number) => new Vector3(0, -Math.sin(a), Math.cos(a) * facing)
-    const Y = new Vector3(0, 1, 0)
-    const Z = new Vector3(0, 0, 1)
+    const turnY = (v: Vector3, k: number) => v.applyAxisAngle(Y, yaw * k * facing)
+    const up = (a: number, k: number) => turnY(new Vector3(Math.sin(roll * k), Math.cos(a) * Math.cos(roll * k), Math.sin(a) * Math.cos(roll * k) * facing), k)
+    const front = (a: number, k: number) => turnY(new Vector3(0, -Math.sin(a), Math.cos(a) * facing), k)
     this.place.set('hips', hip)
-    // Сидя спина гнётся дугой: таз завален назад, грудь опережает. Лёжа — прямая.
-    const bend = 0.6 * Math.max(0, Math.cos(lean))
-    const top = lean + bend * 0.4
-    const chain = [['hips', lean - bend], ['spine', lean], ['chest', top]] as const
+    // Назад тянут прямой спиной, вперёд она округляется. Скручивание и завал нарастают от таза к груди.
+    const bend = Math.max(0.06, Math.min(0.42, 0.16 + lean * 0.4))
+    const top = lean + bend * 0.45
+    const chain = [['hips', lean - bend, 0.35], ['spine', lean, 0.7], ['chest', top, 1]] as const
     let prev = ''
-    for (const [name, a] of chain) {
+    for (const [name, a, k] of chain) {
       if (prev) this.follow(prev, name)
-      this.aim(name, Y, Z, up(a), front(a))
+      this.aim(name, Y, Z, up(a, k), front(a, k))
       prev = name
     }
     // Голова держит взгляд на сопернике, как бы ни наклонился корпус.
-    const chestUp = up(top)
-    const look = new Vector3(0, -0.22, facing)
+    const chestUp = up(top, 1)
+    const look = turnY(new Vector3(0, -0.2, facing), 0.8)
     this.follow('chest', 'neck')
-    this.aim('neck', Y, Z, mix(chestUp, Y, 0.45), mix(front(lean), look, 0.5))
+    this.aim('neck', Y, Z, mix(chestUp, Y, 0.45), mix(front(lean, 1), look, 0.5))
     this.follow('neck', 'head')
     this.aim('head', Y, Z, mix(chestUp, Y, 0.8), look)
     for (const t of ['L', 'R']) {
@@ -182,16 +233,6 @@ export class Athlete implements Puppet {
     const back = across.clone().cross(dir)
     if (back.y < 0) back.negate()
     return { at: grip.clone().addScaledVector(dir, -this.build.palm.along).addScaledVector(back, this.build.palm.under), dir, back }
-  }
-
-  private miss(hands: [Vector3, Vector3], across: Vector3): number {
-    const max = (this.rest('upperL', 'foreL').length() + this.rest('foreL', 'handL').length()) * this.build.scale - 0.012
-    let miss = 0
-    for (const s of [-1, 1] as const) {
-      const shoulder = this.place.get(`upper${s * this.side > 0 ? 'R' : 'L'}`)!
-      miss = Math.max(miss, this.wrist(shoulder, hands[s < 0 ? 0 : 1], across).at.distanceTo(shoulder) - max)
-    }
-    return miss
   }
 
   private arm(tag: Tag, s: number, grip: Vector3 | null, across: Vector3): void {
@@ -242,7 +283,7 @@ export class Athlete implements Puppet {
     const x = p.x + p.stepDir * p.stepLen * (t - p.stepProgress) + s * this.build.stance
     const lift = Math.sin(t * Math.PI) * 0.09
     const ankle = new Vector3(x, this.build.ankle.y + lift, side * (this.build.ankle.z + lift * 0.5))
-    const pole = new Vector3(s * 0.35, 1, 0)
+    const pole = new Vector3(s * 0.5, 1, 0)
     const ik = solveTwoBone(hip, ankle, pole, thigh.length() * this.build.scale, shin.length() * this.build.scale)
     const front = new Vector3(0, 0, 1)
     this.aim(`thigh${tag}`, thigh, front, ik.joint.clone().sub(hip), pole)

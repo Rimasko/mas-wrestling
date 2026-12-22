@@ -26,6 +26,8 @@ export interface BoutView {
 }
 
 const END_TIME = 0.8
+/** На столько мас уходит от доски, когда один почти победил, метры. */
+const MAS_TRAVEL = 0.32
 /** За спиной игрока, выше и чуть сбоку: видно мас, а ◀ ▶ совпадают с экраном. */
 const FOV = 37
 const CAM = { x: 1.7, y: 2.55, z: 2.85, look: 0.56 }
@@ -71,7 +73,7 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
   mas.castShadow = true
   scene.add(mas)
 
-  const body: [Body, Body] = [{ lean: 0.3, roll: 0, kick: 0 }, { lean: 0.3, roll: 0, kick: 0 }]
+  const body: [Body, Body] = [{ lean: 0.12, roll: 0, kick: 0 }, { lean: 0.12, roll: 0, kick: 0 }]
   let masZ = 0
   let camX = 0
   let shake = 0
@@ -127,12 +129,12 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
     const opp = s.fighters[side === 0 ? 1 : 0]
     const b = body[side]
     const k = 1 - Math.exp(-dt * 12)
-    let lean = 0.3
-    if (f.pulling) lean = -0.32
-    if (f.bracing) lean = 0.62
-    if (f.exhausted) lean += 0.2
+    let lean = 0.12
+    if (f.pulling) lean = -0.42
+    if (f.bracing) lean = 0.38
+    if (f.exhausted) lean += 0.3
     // Чем меньше баланса, тем сильнее тело заваливает вслед за соперником.
-    const roll = s.lead !== null && s.lead !== side ? Math.sign(opp.x - f.x) * (1 - f.balance / 100) * 0.55 : 0
+    const roll = s.lead !== null && s.lead !== side ? Math.sign(opp.x - f.x) * (1 - f.balance / 100) * 0.34 : 0
     b.lean = lerp(b.lean, lean, k)
     b.roll = lerp(b.roll, roll, k)
     b.kick *= Math.exp(-dt * 9)
@@ -146,11 +148,11 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
       jolt *= Math.exp(-dt * 11)
       const [a, b] = s.fighters
       const midX = (a.x + b.x) / 2
-      masZ = lerp(masZ, s.mas * 0.26, 1 - Math.exp(-dt * 14))
+      masZ = lerp(masZ, s.mas * MAS_TRAVEL, 1 - Math.exp(-dt * 14))
 
       const loser: Side | null = s.winner === null ? null : s.winner === 0 ? 1 : 0
       const toWinner = s.winner === 0 ? 1 : -1
-      const masPos = new Vector3(midX, 0.42, masZ + jolt)
+      const masPos = new Vector3(midX, 0.46, masZ + jolt)
       let released: Side | null = null
       if (endK > 0 && s.winner !== null) {
         if (s.reason === 'pulled') masPos.z += toWinner * 0.34 * ease
@@ -176,7 +178,6 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
           if (side === s.winner) lean = lerp(lean, -0.75, ease)
           else if (s.reason === 'pulled') {
             lean = lerp(lean, 1.2, ease)
-            slide = 0.45 * ease
           } else if (s.reason === 'torn') {
             // Мас вырван: отлетает назад по дуге и падает на спину.
             const fly = 1 - (1 - endK) ** 2
@@ -186,7 +187,11 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
           }
           else if (s.reason === 'fell') {
             const dir = Math.sign(s.fighters[s.winner].x - f.x) || 1
-            roll = lerp(roll, dir * 1.45, ease)
+            // Падает на спину наискосок, в сторону, куда его увели
+            const drop = Math.min(1, endK * 1.4)
+            lean = lerp(lean, -1.25, drop)
+            roll = lerp(roll, dir * 0.6, drop)
+            slide = -0.4 * drop
           }
         }
         const half = side === 0 ? 0.19 : 0.085

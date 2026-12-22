@@ -36,6 +36,32 @@ describe.each([
     }
   })
 
+  /** Насколько плечи дальше от доски, чем таз: плюс — лежит назад, минус — наклонён вперёд. */
+  const recline = () => side * ((at('upperL').z + at('upperR').z) / 2 - at('hips').z)
+
+  it('тянет назад прямыми руками, а проигрывая, наклоняется вперёд', () => {
+    hero.setPose({ ...pose, lean: -0.42, hands: grips(side * 0.32) })
+    expect(recline()).toBeGreaterThan(0.1)
+    for (const t of ['L', 'R']) {
+      const elbow = at(`fore${t}`)
+      const angle = at(`upper${t}`).sub(elbow).angleTo(at(`hand${t}`).sub(elbow))
+      expect(angle, `локоть ${t}`).toBeGreaterThan(2.5)
+    }
+    hero.setPose({ ...pose, lean: 0.4, hands: grips(side * -0.32) })
+    expect(recline()).toBeLessThan(-0.15)
+  })
+
+  it('корпус идёт за масом плавно, без скачков', () => {
+    let before: Vector3 | null = null
+    for (let i = 0; i <= 120; i++) {
+      const z = -0.66 + i * 0.011
+      hero.setPose({ ...pose, lean: 0.4 - side * (z / 0.66) * 0.5, hands: grips(z) })
+      const now = at('neck')
+      if (before) expect(now.distanceTo(before), `z = ${z.toFixed(2)}`).toBeLessThan(0.05)
+      before = now
+    }
+  })
+
   it('стопы стоят у доски, таз не проваливается в пол', () => {
     hero.setPose({ ...pose, hands: grips(0) })
     for (const foot of ['footL', 'footR']) expect(at(foot).z).toBeCloseTo(side * 0.1, 1)
