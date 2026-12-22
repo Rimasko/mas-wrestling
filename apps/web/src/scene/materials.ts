@@ -1,7 +1,7 @@
 import { Color, DataTexture, MeshBasicMaterial, MeshToonMaterial, NearestFilter, RedFormat } from 'three'
 import type { MeshBasicMaterialParameters, MeshToonMaterialParameters } from 'three'
 
-const ramp = new DataTexture(new Uint8Array([90, 175, 255]), 3, 1, RedFormat)
+export const ramp = new DataTexture(new Uint8Array([90, 175, 255]), 3, 1, RedFormat)
 ramp.minFilter = ramp.magFilter = NearestFilter
 ramp.needsUpdate = true
 

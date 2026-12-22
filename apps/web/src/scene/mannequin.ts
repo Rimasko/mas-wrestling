@@ -28,11 +28,25 @@ export interface Pose {
   hands: [Vector3, Vector3] | null
 }
 
+/** Всё, что умеет вставать в позу бойца. */
+export interface Puppet {
+  readonly group: Group
+  setPose(p: Pose): void
+}
+
+/** Мягкое пятно тени под сидящим. */
+export function shadowBlob(): Mesh {
+  const blob = new Mesh(new CircleGeometry(0.34, 28), flat({ color: '#0b0e15', transparent: true, opacity: 0.35, depthWrite: false }))
+  blob.rotation.x = -Math.PI / 2
+  blob.position.y = 0.006
+  return blob
+}
+
 /** Серый манекен. Сидит за доской, все суставы ставятся по позе каждый кадр. */
-export class Mannequin {
+export class Mannequin implements Puppet {
   readonly group = new Group()
   private parts = new Map<string, Mesh>()
-  private shadow: Mesh
+  private shadow = shadowBlob()
   private facing: number
 
   /** `side` = +1 — ближний к камере, −1 — дальний. */
@@ -60,9 +74,6 @@ export class Mannequin {
       add(`knee${s}`, new SphereGeometry(0.066, 12, 10), joint)
       add(`foot${s}`, new BoxGeometry(0.1, 0.23, 0.065), joint)
     }
-    this.shadow = new Mesh(new CircleGeometry(0.34, 28), flat({ color: '#0b0e15', transparent: true, opacity: 0.35, depthWrite: false }))
-    this.shadow.rotation.x = -Math.PI / 2
-    this.shadow.position.y = 0.006
     this.group.add(this.shadow)
   }
 

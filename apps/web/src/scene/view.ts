@@ -2,10 +2,14 @@ import { CylinderGeometry, InstancedMesh, Mesh, PerspectiveCamera, Points, Scene
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
 import { tuning } from 'bout'
 import type { BoutEvent, BoutState, Fighter, Side } from 'bout'
+import ayaalMap from '../assets/ayaal.jpg'
+import ayaalModel from '../assets/ayaal.glb?url'
 import { createArena } from './arenas/index.ts'
 import type { Arena, ArenaId } from './arenas/index.ts'
+import { Athlete, loadAthlete } from './athlete.ts'
 import { Burst } from './burst.ts'
 import { Mannequin } from './mannequin.ts'
+import type { Puppet } from './mannequin.ts'
 import { toon } from './materials.ts'
 
 export interface BoutView {
@@ -45,8 +49,14 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId): Bou
   const target = new Vector3()
   const orbit = new Vector3()
 
-  const people = [new Mannequin(1, '#2f7df6'), new Mannequin(-1, '#e5433d')]
+  const people: [Puppet, Puppet] = [new Mannequin(1, '#2f7df6'), new Mannequin(-1, '#e5433d')]
   for (const p of people) scene.add(p.group)
+  // Пока модель грузится (или если не загрузилась), играет манекен.
+  loadAthlete(ayaalModel, ayaalMap).then((asset) => {
+    scene.remove(people[0].group)
+    people[0] = new Athlete(asset, 1)
+    scene.add(people[0].group)
+  }).catch((e: unknown) => console.error('Модель бойца не загрузилась', e))
   const mas = new Mesh(new CylinderGeometry(0.024, 0.024, 0.5, 14), toon('#f2dcae'))
   scene.add(mas)
 
