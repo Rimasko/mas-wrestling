@@ -1,0 +1,287 @@
+{
+  "che": {
+    "prompt": "[shouts, sharp referee command] Чэ!",
+    "params": {
+      "model_id": "eleven_v4",
+      "voice_id": "GCJjzoSdli4nhmBTHdxv",
+      "voice": "Maximus - Confident & Assertive"
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "board_creak": {
+    "prompt": "One short creak of a thick dry wooden plank bending under a heavy weight, low tight wood stress, close-mic, dry, no footsteps",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.9,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": "5ziHZpu5f5EJKqldKzpS",
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "step": {
+    "prompt": "A single socked foot stamping firmly once on a thin vinyl mat laid over wood, short dull thud, close-mic, dry",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.5,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "jerk_hit": {
+    "prompt": "One sudden hard tug on a wooden stick held tight in strong fists, sharp woody knock with a snap of cotton cloth, close-mic, dry",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.6,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "jerk_heavy": {
+    "prompt": "One heavy body jolt, deep low thump with a hard wooden crack, punchy, very short tail, close-mic",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.9,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "jerk_block": {
+    "prompt": "One dull blocked impact against a thick solid wooden board, tight muffled thud, no ring, no reverb",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.5,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "effort_hero": {
+    "prompt": "A young man's single short sharp effort grunt, forceful exhale through clenched teeth, close-mic, dry, no words",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.7,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "effort_champion": {
+    "prompt": "A very large heavy man's single deep effort grunt from the chest, short, powerful, low-pitched, close-mic, dry, no words",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.8,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "breath_tired": {
+    "prompt": "An exhausted male athlete panting, two deep ragged breaths in and out, close-mic, dry, no words",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 2.5,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "grip_slip": {
+    "prompt": "Sweaty palms slipping once along a dry wooden stick, short rough friction squeak, close-mic, dry",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.6,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "edge": {
+    "prompt": "One hollow wooden knock of a foot bumping into a thick wooden block at the end of a plank, close-mic, dry",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.5,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "whistle": {
+    "prompt": "One single short sharp blast of a referee pea whistle in a sports hall",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.8,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "fall": {
+    "prompt": "One heavy adult body falling flat onto a thick padded wrestling mat, single deep soft thud, short",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.9,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "drag": {
+    "prompt": "A heavy body scraping across a wooden plank and then landing with a soft heavy thud on a padded mat",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 1.2,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "mas_torn": {
+    "prompt": "A wooden stick yanked out of clenched fists, quick air whoosh ending in a dry wooden snap",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.6,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "cheer_pro": {
+    "prompt": "Large indoor arena crowd instantly erupting into a loud roar and applause, wide and reverberant, no music, no announcer",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 3.0,
+      "prompt_influence": 0.4,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "cheer_gym": {
+    "prompt": "A small group of teenagers instantly cheering and clapping in a school sports hall, natural echo, no music",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 3.0,
+      "prompt_influence": 0.4,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "cheer_ysyakh": {
+    "prompt": "Outdoor crowd at a summer festival instantly clapping and happily shouting, open air, no echo, no music",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 3.0,
+      "prompt_influence": 0.4,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "amb_pro": {
+    "prompt": "Steady low murmur of a large indoor arena crowd waiting, distant and even, no cheering, no announcer, no music",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 10.0,
+      "prompt_influence": 0.4,
+      "loop": true
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "amb_gym": {
+    "prompt": "Quiet old school sports hall room tone, faint radiator hum, one distant sneaker squeak, calm and steady, no voices",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 10.0,
+      "prompt_influence": 0.4,
+      "loop": true
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "amb_ysyakh": {
+    "prompt": "Summer meadow ambience, light steady wind through grass, a skylark and distant birds, soft fluttering cloth ribbons, no voices",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 10.0,
+      "prompt_influence": 0.4,
+      "loop": true
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  },
+  "ui_tap": {
+    "prompt": "One single small soft wooden click, warm and close, dry",
+    "params": {
+      "model_id": "eleven_text_to_sound_v3",
+      "duration_seconds": 0.5,
+      "prompt_influence": 0.5,
+      "loop": false
+    },
+    "node": null,
+    "generations": [],
+    "picked": 1,
+    "why": ""
+  }
+}
