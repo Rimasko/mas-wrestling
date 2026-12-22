@@ -13,6 +13,8 @@ export interface BoutView {
 }
 
 const END_TIME = 0.7
+/** За спиной игрока, выше и чуть сбоку: видно мас, а ◀ ▶ совпадают с экраном. */
+const CAM = { x: 1.45, y: 2.75, z: 2.75 }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 interface Body {
@@ -30,7 +32,7 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
 
   const people = [new Mannequin(1, '#2f7df6'), new Mannequin(-1, '#e5433d')]
   for (const p of people) scene.add(p.group)
-  const mas = new Mesh(new CylinderGeometry(0.02, 0.02, 0.5, 14), toon('#f2dcae'))
+  const mas = new Mesh(new CylinderGeometry(0.024, 0.024, 0.5, 14), toon('#f2dcae'))
   scene.add(mas)
 
   const body: [Body, Body] = [{ lean: 0.3, roll: 0, kick: 0 }, { lean: 0.3, roll: 0, kick: 0 }]
@@ -115,8 +117,8 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
       shake *= Math.exp(-dt * 10)
       camX = lerp(camX, midX * 0.55, 1 - Math.exp(-dt * 5))
       const j = () => (Math.random() - 0.5) * shake
-      camera.position.set(camX + j(), 2.55 + j(), 2.75)
-      camera.lookAt(camX, 0.28, -0.12)
+      camera.position.set(camX + CAM.x + j(), CAM.y + j(), CAM.z)
+      camera.lookAt(camX, 0.36, -0.04)
       effect.render(scene, camera)
     },
     onEvent(e) {

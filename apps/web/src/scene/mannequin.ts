@@ -74,7 +74,7 @@ export class Mannequin {
 
   setPose(p: Pose): void {
     const { side, facing } = this
-    const hip = new Vector3(p.x, 0.17, side * (0.8 - p.slide))
+    const hip = new Vector3(p.x, 0.17, side * (0.68 - p.slide))
     let lean = p.lean
     let chest = this.chest(hip, lean, p.roll)
     if (p.hands) {
