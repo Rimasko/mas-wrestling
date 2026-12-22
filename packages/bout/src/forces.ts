@@ -53,7 +53,8 @@ export function updateVitals(f: Fighter, ctx: VitalsContext, dt: number): void {
     balance += T.BALANCE_REGEN
   }
   if (f.bracing) balance += T.BALANCE_BRACE
-  f.balance = clamp(f.balance + balance * dt)
+  // Ноль — это уже поражение, восстановление его не отменяет.
+  if (f.balance > 0) f.balance = clamp(f.balance + balance * dt)
 
   f.staminaMax = Math.max(T.STAMINA_MAX_FLOOR, f.staminaMax - T.STAMINA_MAX_DECAY * dt)
   const stamina = f.pulling ? -T.COST_PULL : f.bracing ? T.STAMINA_BRACE : isStepping(f) ? 0 : T.STAMINA_IDLE
@@ -62,5 +63,5 @@ export function updateVitals(f: Fighter, ctx: VitalsContext, dt: number): void {
   if (wasEmpty || f.stamina <= 0) f.exhausted = true
   else if (f.stamina >= T.EXHAUSTED_UNTIL) f.exhausted = false
 
-  if (!f.pulling) f.grip = clamp(f.grip + T.GRIP_REGEN * dt)
+  if (!f.pulling && f.grip > 0) f.grip = clamp(f.grip + T.GRIP_REGEN * dt)
 }

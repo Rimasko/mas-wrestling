@@ -1,4 +1,7 @@
 export * from './types.ts'
 export * from './footwork.ts'
 export * from './forces.ts'
+export * from './rng.ts'
+export * from './bout.ts'
+export * from './match.ts'
 export * as tuning from './tuning.ts'
