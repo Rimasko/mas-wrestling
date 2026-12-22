@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { beforeAll, describe, expect, it } from 'vitest'
 import ayaal from '../src/assets/ayaal.glb?inline'
 import champion from '../src/assets/champion.glb?inline'
-import { Athlete, bytes } from '../src/scene/athlete.ts'
+import { bytes } from '../src/bytes.ts'
+import { Athlete } from '../src/scene/athlete.ts'
 import { AYAAL, CHAMPION } from '../src/scene/roster.ts'
 
 const pose = { x: 0.2, stepDir: 0, stepLen: 0.3, stepProgress: 1, lean: 0.3, roll: 0, slide: 0, lift: 0 }
