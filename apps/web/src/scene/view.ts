@@ -3,16 +3,17 @@ import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
 import { tuning } from 'bout'
 import type { BoutEvent, BoutState, Fighter, Side } from 'bout'
 import { createArena } from './arena.ts'
+import { Burst } from './burst.ts'
 import { Mannequin, toon } from './mannequin.ts'
 
 export interface BoutView {
   update(s: BoutState, dt: number): void
-  onEvent(e: BoutEvent): void
+  onEvent(e: BoutEvent, s: BoutState): void
   resize(w: number, h: number): void
   dispose(): void
 }
 
-const END_TIME = 0.7
+const END_TIME = 0.8
 /** За спиной игрока, выше и чуть сбоку: видно мас, а ◀ ▶ совпадают с экраном. */
 const CAM = { x: 1.45, y: 2.75, z: 2.75 }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -39,7 +40,14 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
   let masZ = 0
   let camX = 0
   let shake = 0
+  let fov = 34
   let endK = 0
+  /** Толчок маса к дёрнувшему, метры. */
+  let jolt = 0
+  let punch = 0
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const burst = new Burst()
+  scene.add(burst.group)
 
   const drop = new Vector3()
 
@@ -64,13 +72,14 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
     update(s, dt) {
       endK = s.phase === 'over' ? Math.min(1, endK + dt / END_TIME) : 0
       const ease = endK * endK * (3 - 2 * endK)
+      jolt *= Math.exp(-dt * 11)
       const [a, b] = s.fighters
       const midX = (a.x + b.x) / 2
       masZ = lerp(masZ, s.mas * 0.26, 1 - Math.exp(-dt * 14))
 
       const loser: Side | null = s.winner === null ? null : s.winner === 0 ? 1 : 0
       const toWinner = s.winner === 0 ? 1 : -1
-      const masPos = new Vector3(midX, 0.42, masZ)
+      const masPos = new Vector3(midX, 0.42, masZ + jolt)
       let released: Side | null = null
       if (endK > 0 && s.winner !== null) {
         if (s.reason === 'pulled') masPos.z += toWinner * 0.34 * ease
@@ -91,12 +100,19 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
         const p = pose(s, side, dt)
         let { lean, roll } = p
         let slide = 0
+        let lift = 0
         if (endK > 0 && s.winner !== null) {
           if (side === s.winner) lean = lerp(lean, -0.75, ease)
           else if (s.reason === 'pulled') {
             lean = lerp(lean, 1.2, ease)
             slide = 0.45 * ease
-          } else if (s.reason === 'torn') lean = lerp(lean, -1.05, ease)
+          } else if (s.reason === 'torn') {
+            // Мас вырван: отлетает назад по дуге и падает на спину.
+            const fly = 1 - (1 - endK) ** 2
+            lean = lerp(lean, -1.42, Math.min(1, endK * 1.6))
+            slide = -0.55 * fly
+            lift = Math.sin(Math.PI * endK) * 0.18
+          }
           else if (s.reason === 'fell') {
             const dir = Math.sign(s.fighters[s.winner].x - f.x) || 1
             roll = lerp(roll, dir * 1.45, ease)
@@ -110,7 +126,7 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
         people[side].setPose({
           x: f.x, stepDir: f.stepLeft > 0 ? f.stepDir : 0, stepLen: tuning.STEP_LEN,
           stepProgress: f.stepLeft > 0 ? 1 - f.stepLeft / f.stepDur : 1,
-          lean, roll, slide, hands: released === side ? null : hands,
+          lean, roll, slide, lift, hands: released === side ? null : hands,
         })
       }
 
@@ -119,23 +135,40 @@ export function createBoutView(canvas: HTMLCanvasElement): BoutView {
       const j = () => (Math.random() - 0.5) * shake
       camera.position.set(camX + CAM.x + j(), CAM.y + j(), CAM.z)
       camera.lookAt(camX, 0.36, -0.04)
+      punch *= Math.exp(-dt * 9)
+      camera.fov = fov * (1 - punch)
+      camera.updateProjectionMatrix()
+      burst.update(dt, camera)
       effect.render(scene, camera)
     },
-    onEvent(e) {
+    onEvent(e, s) {
       if (e.type === 'jerk') {
-        body[e.side].kick = 0.45
-        shake = Math.max(shake, Math.min(0.09, e.damage * 0.0035))
+        const target = e.side === 0 ? 1 : 0
+        const toward = e.side === 0 ? 1 : -1
+        const { bracing, stepLeft } = s.fighters[target]
+        const kind = bracing ? 'block' : stepLeft > 0 ? 'heavy' : 'hit'
+        body[e.side].kick = 0.5
+        // Кого дёрнули, того складывает к доске; упёршийся почти не двигается.
+        body[target].kick = { block: -0.05, hit: -0.4, heavy: -0.7 }[kind]
+        jolt = toward * { block: 0.02, hit: 0.09, heavy: 0.15 }[kind]
+        if (!calm) shake = Math.max(shake, { block: 0.01, hit: 0.03, heavy: 0.06 }[kind])
+        burst.play(kind, mas.position)
       }
-      if (e.type === 'cut') shake = Math.max(shake, 0.06)
-      if (e.type === 'end') shake = 0.1
+      if (e.type === 'cut' && !calm) shake = Math.max(shake, 0.05)
+      if (e.type === 'end' && e.winner !== null && e.reason !== 'warnings') {
+        burst.play(e.reason === 'torn' ? 'final' : 'heavy', mas.position)
+        if (!calm) {
+          shake = 0.09
+          punch = e.reason === 'torn' ? 0.12 : 0.06
+        }
+      }
     },
     resize(w, h) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       // На узком экране отодвигаем поле зрения, чтобы доска помещалась целиком.
-      camera.fov = camera.aspect < 1.6 ? 34 * (1.6 / camera.aspect) ** 0.8 : 34
-      camera.updateProjectionMatrix()
+      fov = camera.aspect < 1.6 ? 34 * (1.6 / camera.aspect) ** 0.8 : 34
     },
     dispose() {
       renderer.dispose()

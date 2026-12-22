@@ -28,6 +28,8 @@ export interface Pose {
   roll: number
   /** Сдвиг таза к доске, метры. */
   slide: number
+  /** Подъём таза над полом, метры. */
+  lift: number
   /** Точки хвата в мире или null, если руки сорваны. */
   hands: [Vector3, Vector3] | null
 }
@@ -74,7 +76,7 @@ export class Mannequin {
 
   setPose(p: Pose): void {
     const { side, facing } = this
-    const hip = new Vector3(p.x, 0.17, side * (0.68 - p.slide))
+    const hip = new Vector3(p.x, 0.17 + p.lift, side * (0.68 - p.slide))
     let lean = p.lean
     let chest = this.chest(hip, lean, p.roll)
     if (p.hands) {
@@ -118,7 +120,7 @@ export class Mannequin {
       this.bone(`thigh${name}`, hip.clone().add(new Vector3(s * 0.1, 0, 0)), leg.joint)
       this.bone(`shin${name}`, leg.joint, leg.end)
       this.at(`knee${name}`, leg.joint)
-      this.at(`foot${name}`, foot.clone().add(new Vector3(0, 0.03, facing * 0.012)))
+      this.at(`foot${name}`, leg.end.clone().add(new Vector3(0, 0.03, facing * 0.012)))
     }
   }
 

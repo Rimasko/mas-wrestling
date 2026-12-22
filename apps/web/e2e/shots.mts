@@ -17,10 +17,19 @@ const pose = async (name: string, fn: string, wait = 500) => {
   await p.waitForTimeout(wait)
   await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg' })
 }
-await pose('pull', 's.fighters[0].pulling = true; s.fighters[1].bracing = true; s.mas = 0.3')
-await pose('offset', 's.fighters[0].x = 0.48; s.fighters[1].x = 0.05; s.lead = 0; s.fighters[1].balance = 35; s.fighters[1].pulling = false')
-await pose('losing', 's.fighters[0].x = -0.4; s.fighters[1].x = -0.4; s.lead = null; s.mas = -0.95; s.fighters[1].pulling = true; s.fighters[0].pulling=false')
-await pose('fell', "s.fighters[0].x = 0.4; s.fighters[1].x = -0.05; s.mas=0.2; s.phase='over'; s.winner=0; s.reason='fell'")
-await pose('torn', "s.phase='over'; s.winner=0; s.reason='torn'")
-await pose('pulled', "s.phase='over'; s.reason='pulled'; s.winner=1; s.mas=-1; s.fighters[0].x=s.fighters[1].x=0")
+await pose('pull', 's.fighters[0].pulling = true; s.fighters[1].pulling = true; s.mas = 0.2')
+// Кадры взрыва: событие, затем шаги по 40 мс
+const fx = async (prefix: string, setup: string, event: string, times: number[]) => {
+  await p.evaluate(`(() => { const g = window.__mas.game; const s = window.__mas.state(); s.phase='live'; ${setup}; for (let i=0;i<20;i++) g.onFrame(s, 0.05); for (const f of g.onEvents) f(${event}, s) })()`)
+  let at = 0
+  for (const t of times) {
+    await p.evaluate(`window.__mas.game.onFrame(window.__mas.state(), ${t - at})`)
+    at = t
+    await p.screenshot({ path: `${out}/${prefix}${Math.round(t * 1000)}.jpg`, type: 'jpeg' })
+  }
+}
+await fx('hit', 's.fighters[1].pulling=true; s.fighters[0].pulling=false', "{type:'jerk',side:1,damage:7}", [0.04, 0.12, 0.22])
+await fx('block', 's.fighters[1].bracing=true; s.fighters[1].pulling=false', "{type:'jerk',side:0,damage:2}", [0.05])
+await p.evaluate("window.__mas.state().reason='torn'; window.__mas.state().winner=0")
+await fx('torn', "s.fighters[1].bracing=false; s.fighters[0].pulling=true", "(s.phase='over', {type:'end',winner:0,reason:'torn'})", [0.05, 0.2, 0.4, 0.85])
 await b.close()
