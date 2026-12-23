@@ -146,7 +146,7 @@ describe('микшер', () => {
     expect(beds().map((s) => s.startedAt)).toEqual([0, 10.5, 21])
   })
 
-  it('смена фона: старый уходит за 0,8 с и не продолжается', async () => {
+  it('смена фона: старый уходит за 2,5 с и не продолжается', async () => {
     const audio = fakeAudio()
     const m = make()
     await gesture()
@@ -155,7 +155,7 @@ describe('микшер', () => {
     m.ambience('amb_gym')
     await settle()
     const old = named(audio.sources, 'amb_pro')
-    expect(old.every((s) => s.stoppedAt === 0.8)).toBe(true)
+    expect(old.every((s) => s.stoppedAt === 2.5)).toBe(true)
     old[0].onended!()
     expect(named(audio.sources, 'amb_pro')).toHaveLength(old.length)
     expect(named(audio.sources, 'amb_gym').length).toBeGreaterThan(0)

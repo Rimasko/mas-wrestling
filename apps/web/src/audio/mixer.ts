@@ -12,7 +12,7 @@ export type SoundFiles = Partial<Record<SoundId, string[]>>
 
 export interface Mixer {
   play(id: SoundId, opts?: { gain?: number; rate?: number; pan?: number }): void
-  /** Фон с перекрёстным затуханием петли 1,5 с; null — тишина. Смена плавная, 0,8 с. */
+  /** Фон с перекрёстным затуханием петли 1,5 с; null — тишина. Арены переходят одна в другую за 2,5 с. */
   ambience(id: SoundId | null, gain?: number): void
   setEnabled(on: boolean): void
   /** Пауза игры и скрытая вкладка. */
@@ -34,12 +34,14 @@ const FILES = soundUrls(import.meta.glob<string>('../assets/sound/*.mp3', { eage
 
 /** Файлы сведены к одной громкости; тут — кто в бою главный. Не указан — 1. */
 const LEVEL: Partial<Record<SoundId, number>> = {
-  step: 0.45, board_creak: 0.5, breath_tired: 0.45, ui_tap: 0.35, cheer_pro: 0.7, cheer_gym: 0.7, cheer_ysyakh: 0.7,
+  step: 0.45, board_creak: 0.5, breath_tired: 0.45, ui_tap: 0.15, cheer_pro: 0.7, cheer_gym: 0.7, cheer_ysyakh: 0.7,
 }
 /** Одинаковых звуков разом, дальше вытесняется самый старый. */
 const VOICES = 3
 const LOOP_FADE = 1.5
-const SWITCH = 0.8
+const SWITCH = 2.5
+/** Фон только угадывается за боем. */
+const BED_LEVEL = 0.2
 /** Браузер пускает звук только из касания или клавиши. Для пальца это отпускание, а не нажатие. */
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']
 /** Равная мощность: на стыке петли громкость не проваливается. */
@@ -148,17 +150,22 @@ export function createMixer(enabled: boolean, files: SoundFiles = FILES, random:
   function syncBed(): void {
     if (!ctx || !enabled) return
     if (bed && bed.id === wanted) {
-      ramp(bed.out.gain, level)
+      ramp(bed.out.gain, level * BED_LEVEL)
       return
     }
-    dropBed()
     const id = wanted
-    if (!id) return
+    if (!id) {
+      dropBed()
+      return
+    }
+    // Старый фон играет, пока новый не готов: между аренами нет провала.
     void load(id).then(([buffer]) => {
-      if (!buffer || !ctx || !enabled || wanted !== id || bed) return
+      if (!ctx || !enabled || wanted !== id || bed?.id === id) return
+      dropBed()
+      if (!buffer) return
       const out = ctx.createGain()
       out.gain.value = 0
-      ramp(out.gain, level)
+      ramp(out.gain, level * BED_LEVEL)
       out.connect(ctx.destination)
       bed = { id, out, sources: new Set(), next: 0, dead: false }
       segment(bed, buffer, ctx.currentTime, true)
