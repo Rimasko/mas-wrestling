@@ -1,0 +1,381 @@
+package api
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-jose/go-jose/v4"
+
+	"mas/server/internal/rooms"
+	"mas/server/internal/store"
+)
+
+type site struct {
+	t      *testing.T
+	url    string
+	srv    *Server
+	client *http.Client
+}
+
+func newSite(t *testing.T, change func(*Config)) *site {
+	t.Helper()
+	st, err := store.Open(context.Background(), "sqlite", filepath.Join(t.TempDir(), "mas.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub := rooms.NewHub(rooms.Defaults())
+	mux := http.NewServeMux()
+	var handler http.Handler
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.ServeHTTP(w, r) }))
+	public, _ := url.Parse(ts.URL)
+	cfg := Config{PublicURL: public, DevAuth: true}
+	if change != nil {
+		change(&cfg)
+	}
+	srv := New(cfg, st, hub)
+	srv.Routes(mux)
+	handler = srv.Wrap(mux)
+	t.Cleanup(func() { ts.Close(); hub.Close(); st.Close() })
+	jar, _ := cookiejar.New(nil)
+	return &site{t: t, url: ts.URL, srv: srv, client: &http.Client{
+		Jar:           jar,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+
+// do шлёт запрос как браузер с этого же сайта.
+func (s *site) do(method, path, body string, header ...string) (int, map[string]any, *http.Response) {
+	s.t.Helper()
+	req, _ := http.NewRequest(method, s.url+path, strings.NewReader(body))
+	req.Header.Set("Origin", s.url)
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
+	res, err := s.client.Do(req)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	out := map[string]any{}
+	raw, _ := io.ReadAll(res.Body)
+	json.Unmarshal(raw, &out)
+	return res.StatusCode, out, res
+}
+
+func (s *site) want(status int, method, path, body string, header ...string) map[string]any {
+	s.t.Helper()
+	got, out, _ := s.do(method, path, body, header...)
+	if got != status {
+		s.t.Fatalf("%s %s: %d %v, ждали %d", method, path, got, out, status)
+	}
+	return out
+}
+
+const tournament = `{"id":"t1","division":"men","size":8,"level":"normal","fighter":"ayaal","champion":true,"replayUsed":false,"score":1404,"finishedAt":1798000000,
+"matches":[{"id":"m1","stage":1,"opponent":"aisen","won":true,"wins":2,"losses":0,"score":346,"bouts":[{"winner":0,"reason":"pulled","seconds":17.5},{"winner":null,"reason":"time","seconds":60}]}]}`
+
+func TestAccountAndSync(t *testing.T) {
+	s := newSite(t, nil)
+	s.want(401, "GET", "/api/me", "")
+	s.want(401, "POST", "/api/sync", `{}`)
+	s.want(403, "POST", "/api/auth/dev", `{"subject":"a"}`) // без согласия
+	_, _, res := s.do("POST", "/api/auth/dev", `{"subject":"a","consent":true}`)
+	c := res.Cookies()[0]
+	if res.StatusCode != 204 || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Secure || c.Name != sessionCookie {
+		t.Fatalf("%d %+v", res.StatusCode, c)
+	}
+	me := s.want(200, "GET", "/api/me", "")
+	if me["id"] == "" || !strings.HasPrefix(me["nickname"].(string), "Игрок ") {
+		t.Fatal(me)
+	}
+
+	for _, bad := range []string{`"я"`, `"   "`, `"` + strings.Repeat("я", 21) + `"`, `"a\u0007b"`, `"a\u202eb"`, `5`} {
+		s.want(400, "PATCH", "/api/me", `{"nickname":`+bad+`}`)
+	}
+	if got := s.want(200, "PATCH", "/api/me", `{"nickname":"  Эрэл <b> "}`); got["nickname"] != "Эрэл <b>" {
+		t.Fatal(got)
+	}
+
+	body := `{"unlocked":["ayaal","никто"],"current":{"id":"c1","division":"men","level":"easy","fighter":"ayaal","seed":1,"stage":0,"matches":[],"updatedAt":5},
+	"tournaments":[` + tournament + `,{"id":"bad","division":"men","size":8,"level":"normal","fighter":"tuyaara","score":1},{"id":"big","score":"много"}]}`
+	for range 2 {
+		got := s.want(200, "POST", "/api/sync", body)
+		raw, _ := json.Marshal(got)
+		want := `{"accepted":["t1"],"current":{"division":"men","fighter":"ayaal","id":"c1","level":"easy","matches":[],"seed":1,"stage":0,"updatedAt":5},"skipped":["bad","big"],"unlocked":["ayaal"]}`
+		if string(raw) != want {
+			t.Fatal(string(raw))
+		}
+	}
+	rows := s.want(200, "GET", "/api/leaderboard?board=best&division=men", "")["rows"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["score"] != 1404.0 || rows[0].(map[string]any)["nickname"] != "Эрэл <b>" {
+		t.Fatal(rows)
+	}
+	s.want(400, "GET", "/api/leaderboard?board=all&division=men", "")
+	s.want(400, "GET", "/api/leaderboard?board=best", "")
+
+	for _, bad := range []string{`[]`, `{"unlocked":"ayaal"}`, `{"current":{"id":"x"}}`, `{"tournaments":5}`, `{}{}`, `не json`} {
+		s.want(400, "POST", "/api/sync", bad)
+	}
+	s.want(413, "POST", "/api/sync", `{"unlocked":["`+strings.Repeat("a", maxBody)+`"]}`)
+
+	s.want(204, "POST", "/api/logout", "")
+	s.want(401, "GET", "/api/me", "")
+	s.want(204, "POST", "/api/auth/dev", `{"subject":"a"}`) // знакомому согласие не нужно
+	s.want(204, "DELETE", "/api/me", "")
+	s.want(401, "GET", "/api/me", "")
+	if rows := s.want(200, "GET", "/api/leaderboard?board=best&division=men", "")["rows"].([]any); len(rows) != 0 {
+		t.Fatal(rows)
+	}
+}
+
+func TestCSRFAndDevGuard(t *testing.T) {
+	s := newSite(t, nil)
+	for _, origin := range []string{"", "http://evil.example", "null"} {
+		s.want(403, "POST", "/api/auth/dev", `{"subject":"a","consent":true}`, "Origin", origin)
+		s.want(403, "POST", "/api/rooms", "", "Origin", origin)
+		s.want(403, "DELETE", "/api/me", "", "Origin", origin)
+	}
+	s.want(403, "POST", "/api/auth/dev", `{"subject":"a","consent":true}`, "X-Forwarded-For", "203.0.113.5")
+	room := s.want(201, "POST", "/api/rooms", "")["room"].(string)
+	if len(room) != 16 {
+		t.Fatal(room)
+	}
+}
+
+func TestRoomLimit(t *testing.T) {
+	s := newSite(t, nil)
+	for range 10 {
+		s.want(201, "POST", "/api/rooms", "")
+	}
+	s.want(429, "POST", "/api/rooms", "")
+}
+
+func TestProvidersOffByDefault(t *testing.T) {
+	s := newSite(t, func(c *Config) { c.DevAuth = false })
+	got := s.want(200, "GET", "/api/config", "")
+	if raw, _ := json.Marshal(got); string(raw) != `{"providers":[]}` {
+		t.Fatal(string(raw))
+	}
+	s.want(404, "POST", "/api/auth/google", `{}`)
+	s.want(404, "GET", "/api/auth/yandex/start", "")
+	s.want(404, "GET", "/api/auth/telegram/callback", "")
+	s.want(404, "POST", "/api/auth/dev", `{}`)
+}
+
+// fake — поддельный провайдер: выдаёт ключи, токены и сведения о пользователе.
+type fake struct {
+	*httptest.Server
+	key       *rsa.PrivateKey
+	challenge string
+	idToken   string
+	info      string
+}
+
+func newFake(t *testing.T) *fake {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fake{key: key}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, 200, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k", Algorithm: "RS256", Use: "sig"}}})
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		sum := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
+		id, secret, ok := r.BasicAuth()
+		if !ok || id != "me" || secret != "secret" || r.PostFormValue("code") != "good" || base64.RawURLEncoding.EncodeToString(sum[:]) != f.challenge {
+			fail(w, 400, "invalid_grant")
+			return
+		}
+		reply(w, 200, map[string]any{"access_token": "at", "token_type": "bearer", "id_token": f.idToken})
+	})
+	mux.HandleFunc("/info", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "OAuth at" {
+			fail(w, 401, "no")
+			return
+		}
+		io.WriteString(w, f.info)
+	})
+	f.Server = httptest.NewServer(mux)
+	t.Cleanup(f.Close)
+	return f
+}
+
+func (f *fake) provider() Provider {
+	return Provider{Enabled: true, ClientID: "me", ClientSecret: "secret", Issuer: f.URL,
+		AuthURL: f.URL + "/auth", TokenURL: f.URL + "/token", JWKSURL: f.URL + "/jwks", InfoURL: f.URL + "/info"}
+}
+
+func (f *fake) sign(t *testing.T, key *rsa.PrivateKey, change func(map[string]any)) string {
+	t.Helper()
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: jose.JSONWebKey{Key: key, KeyID: "k"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := map[string]any{"iss": f.URL, "aud": "me", "sub": "42", "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix()}
+	if change != nil {
+		change(claims)
+	}
+	raw, _ := json.Marshal(claims)
+	signed, err := signer.Sign(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := signed.CompactSerialize()
+	return out
+}
+
+func badTokens(t *testing.T, f *fake) map[string]string {
+	other, _ := rsa.GenerateKey(rand.Reader, 2048)
+	return map[string]string{
+		"чужая подпись": f.sign(t, other, nil),
+		"чужой aud":     f.sign(t, f.key, func(c map[string]any) { c["aud"] = "other" }),
+		"чужой iss":     f.sign(t, f.key, func(c map[string]any) { c["iss"] = "https://evil.example" }),
+		"просрочен":     f.sign(t, f.key, func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() }),
+		"без подписи":   "eyJhbGciOiJub25lIn0.e30.",
+		"мусор":         "abc",
+	}
+}
+
+func TestGoogle(t *testing.T) {
+	f := newFake(t)
+	s := newSite(t, func(c *Config) { c.Google = f.provider(); c.DevAuth = false })
+	if got := s.want(200, "GET", "/api/config", ""); got["googleClientId"] != "me" {
+		t.Fatal(got)
+	}
+	login := func(token string, consent bool) string {
+		raw, _ := json.Marshal(map[string]any{"credential": token, "consent": consent})
+		return string(raw)
+	}
+	for name, token := range badTokens(t, f) {
+		if got, _, _ := s.do("POST", "/api/auth/google", login(token, true)); got != 401 {
+			t.Error(name, got)
+		}
+	}
+	good := f.sign(t, f.key, nil)
+	s.want(403, "POST", "/api/auth/google", login(good, false))
+	s.want(204, "POST", "/api/auth/google", login(good, true))
+	s.want(200, "GET", "/api/me", "")
+}
+
+// start проходит первую половину входа и возвращает state.
+func (s *site) start(f *fake, name, query string) string {
+	s.t.Helper()
+	// Переходов в тесте больше, чем разрешено одному адресу в минуту.
+	s.srv.mu.Lock()
+	clear(s.srv.limits)
+	s.srv.mu.Unlock()
+	status, _, res := s.do("GET", "/api/auth/"+name+"/start"+query, "")
+	to, err := res.Location()
+	if status != 302 || err != nil {
+		s.t.Fatal(status, err)
+	}
+	q := to.Query()
+	if !strings.HasPrefix(to.String(), f.URL+"/auth?") || q.Get("code_challenge_method") != "S256" || q.Get("state") == "" ||
+		q.Get("redirect_uri") != s.url+"/api/auth/"+name+"/callback" {
+		s.t.Fatal(to)
+	}
+	f.challenge = q.Get("code_challenge")
+	return q.Get("state")
+}
+
+func (s *site) callback(name, code, state string) string {
+	s.t.Helper()
+	_, _, res := s.do("GET", "/api/auth/"+name+"/callback?code="+code+"&state="+url.QueryEscape(state), "")
+	return res.Header.Get("Location")
+}
+
+func TestRedirectLogin(t *testing.T) {
+	for _, name := range []string{"yandex", "telegram"} {
+		t.Run(name, func(t *testing.T) {
+			f := newFake(t)
+			s := newSite(t, func(c *Config) {
+				if name == "yandex" {
+					c.Yandex = f.provider()
+				} else {
+					c.Telegram = f.provider()
+				}
+			})
+			f.idToken = f.sign(t, f.key, nil)
+			f.info = `{"id":"42","client_id":"me","default_email":"x@example.com"}`
+
+			check := func(want, got string) {
+				t.Helper()
+				if got != "/?login="+want {
+					t.Fatal(got, want)
+				}
+				if want != "ok" {
+					s.want(401, "GET", "/api/me", "")
+				}
+			}
+			check("error", s.callback(name, "good", "x")) // без начала входа
+			s.start(f, name, "?consent=1")
+			check("error", s.callback(name, "good", "чужой"))
+			state := s.start(f, name, "?consent=1")
+			check("error", s.callback(name, "bad", state))
+			state = s.start(f, name, "?consent=1")
+			f.challenge = "другой" // PKCE не сошёлся
+			check("error", s.callback(name, "good", state))
+			check("consent", s.callback(name, "good", s.start(f, name, "")))
+
+			if name == "telegram" {
+				good := f.idToken
+				for what, token := range badTokens(t, f) {
+					f.idToken = token
+					if got := s.callback(name, "good", s.start(f, name, "?consent=1")); got != "/?login=error" {
+						t.Fatal(what, got)
+					}
+				}
+				f.idToken = good
+			} else {
+				good := f.info
+				f.info = `{"id":"42","client_id":"чужое приложение"}`
+				check("error", s.callback(name, "good", s.start(f, name, "?consent=1")))
+				f.info = good
+			}
+
+			state = s.start(f, name, "?consent=1")
+			check("ok", s.callback(name, "good", state))
+			if got := s.want(200, "GET", "/api/me", ""); got["providers"].([]any)[0] != name {
+				t.Fatal(got)
+			}
+			// Повторно тот же state не принимается.
+			if got := s.callback(name, "good", state); got != "/?login=error" {
+				t.Fatal(got)
+			}
+		})
+	}
+}
+
+func TestSecureCookieOnHTTPS(t *testing.T) {
+	public, _ := url.Parse("https://mas.example")
+	s := New(Config{PublicURL: public}, nil, nil)
+	if c := s.cookie("a", "b", "/", 1); !c.Secure || !c.HttpOnly {
+		t.Fatal(c)
+	}
+}
+
+func TestIsLoopback(t *testing.T) {
+	for addr, want := range map[string]bool{
+		"127.0.0.1:8787": true, "[::1]:80": true, "localhost:1": true, "localhost": true,
+		"0.0.0.0:8787": false, ":8787": false, "192.168.1.2:80": false, "localhost.evil.example:80": false,
+	} {
+		if IsLoopback(addr) != want {
+			t.Error(addr)
+		}
+	}
+}

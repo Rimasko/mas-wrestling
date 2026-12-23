@@ -1,0 +1,5 @@
+data/
+mas-server
+echo-probe
+*.db
+README.md
