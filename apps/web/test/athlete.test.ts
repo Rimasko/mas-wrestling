@@ -73,6 +73,14 @@ describe.each([
     expect(at('hips').y).toBeGreaterThan(0.1)
   })
 
+  it('ноги вытянуты к доске, колени не торчат к груди', () => {
+    const knee = (t: string) => at(`thigh${t}`).sub(at(`shin${t}`)).angleTo(at(`foot${t}`).sub(at(`shin${t}`)))
+    for (const [lean, least] of [[0.12, 1.75], [-0.42, 1.4], [0.38, 1.9]]) {
+      hero.setPose({ ...pose, x: 0, lean, hands: [new Vector3(-half, 0.46, 0), new Vector3(half, 0.46, 0)] })
+      for (const t of ['L', 'R']) expect(knee(t), `наклон ${lean}, колено ${t}`).toBeGreaterThan(least)
+    }
+  })
+
   it('без маса поза считается без ошибок', () => {
     hero.setPose({ ...pose, lean: -1.42, slide: -0.55, hands: null })
     for (const name of ['handL', 'head', 'index3R']) expect(at(name).toArray().every(Number.isFinite), name).toBe(true)

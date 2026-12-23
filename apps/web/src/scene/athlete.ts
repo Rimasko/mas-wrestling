@@ -25,6 +25,14 @@ export interface Build {
   toe: number
 }
 
+/** Удобная посадка: во сколько раз таз дальше от доски, чем `hip.z`, и сколько к этому добавляет наклон. */
+const SEAT = { base: 1.17, lean: 0.15 }
+/**
+ * Сначала к масу тянется корпус, на столько метров; дальше ноги складываются на долю `share` остатка.
+ * `lean`: кто тянет назад, держит ноги прямее, а кого утаскивают, складывается раньше, чем ляжет на колени.
+ */
+const FOLD = { after: 0.2, share: 0.75, lean: 0.25 }
+
 const FINGERS = ['index', 'middle', 'ring', 'pinky'] as const
 /** Сгиб фаланг от ладони, радианы, нарастающим итогом: хват и раскрытая кисть. */
 const GRIP = [0.95, 2.35, 3.35]
@@ -168,6 +176,7 @@ export class Athlete implements Puppet {
   /**
    * Поза с масом в руках. Руки почти прямые, поэтому расстояние от плеч до маса постоянно, а таз и наклон
    * спины подстраиваются: мас идёт ко мне — ложусь назад и выпрямляю ноги, от меня — тянет вперёд за собой.
+   * Таз держится от доски на удобном расстоянии: иначе он подъезжал бы под плечи, а колени торчали бы к груди.
    */
   private hold(hip: Vector3, p: Pose, hands: [Vector3, Vector3], across: Vector3): void {
     const { side, build } = this
@@ -177,13 +186,17 @@ export class Athlete implements Puppet {
     const taut = this.armLength() * (p.lean < 0 ? 0.99 : 0.965)
     const torso = this.rest('hips', 'upperL').y * build.scale
     let lean = p.lean
-    let seat = build.hip.z
+    const home = build.hip.z * (SEAT.base + SEAT.lean * p.lean)
+    let seat = home
+    let near = home
     for (let i = 0; i < 7; i++) {
       hip.z = side * seat
       this.spine(hip, lean, p.roll, yaw)
       const gap = this.gap(hands, across, taut)
+      // Считаем один раз, от исходного наклона: иначе порог дрожал бы вместе с позой.
+      if (i === 0) near = Math.max(build.reach[0], home - Math.max(0, gap + FOLD.lean * p.lean - FOLD.after) * FOLD.share)
       // Сначала двигается таз, сколько позволяют ноги, остаток добирает спина.
-      const next = Math.min(build.reach[1], Math.max(build.reach[0], seat - gap))
+      const next = Math.min(build.reach[1], Math.max(near, seat - gap))
       const rest = seat - gap - next
       seat = next
       lean = Math.max(-1, Math.min(1.05, lean - rest / (torso * Math.max(0.45, Math.cos(lean)))))
