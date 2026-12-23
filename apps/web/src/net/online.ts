@@ -3,6 +3,7 @@ import type { Division, FighterId, Side } from 'bout'
 import { createOnlineMatch, createRoomClient, webSocketConnect } from 'net'
 import type { ClientEvent, Connect, OnlineMatch, Quality, RoomClient } from 'net'
 import type { Game, Remote } from '../game.ts'
+import { ARENAS } from '../scene/arenas/types.ts'
 
 /** Чаще не нужно: бой сам тикает, а здесь только пинг, возвращение после обрыва и значки. */
 const PULSE = 100
@@ -215,6 +216,8 @@ export class OnlineRoom {
     this.o.onFight({
       side,
       fighters,
+      // Из общего seed: арена одна у обоих, не меняется после перезагрузки и не требует сообщений.
+      arena: ARENAS[seed % ARENAS.length][0],
       get state() { return match.state },
       get bout() { return match.bout },
       get ended() { return match.ended },

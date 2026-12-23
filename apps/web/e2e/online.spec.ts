@@ -168,6 +168,9 @@ test.describe('с сервером', () => {
     await begin(host, guest)
     await live(host)
     await live(guest)
+    const arena = 'window.__mas.game.getSnapshot().arena'
+    expect(await host.evaluate(arena)).toBeTruthy()
+    expect(await guest.evaluate(arena)).toBe(await host.evaluate(arena))
 
     // Свой ▶ у каждого ведёт вправо на его экране, а у друга его боец уезжает влево.
     for (const [mover, other] of [[host, guest], [guest, host]]) {

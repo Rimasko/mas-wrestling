@@ -62,6 +62,8 @@ describe('комната', () => {
     vi.advanceTimersByTime(200)
     expect(a.remote()?.side).toBe(0)
     expect(b.remote()?.side).toBe(1)
+    expect(a.remote()!.arena).toBe('pro') // seed 5
+    expect(b.remote()!.arena).toBe(a.remote()!.arena)
     for (let i = 0; i < 120; i++) {
       a.remote()!.tick(() => IDLE)
       b.remote()!.tick(() => IDLE)
