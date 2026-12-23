@@ -13,6 +13,9 @@ const bout = (winner: Side): BoutState => Object.assign(createBout(1), { winner,
 /** Выиграть или проиграть поединок целиком: две схватки подряд. */
 const match = (career: Career, winner: Side) => { career.record(bout(winner)); career.record(bout(winner)) }
 
+/** Выиграть турнир целиком, сколько бы стадий в нём ни было. */
+const cup = (career: Career) => { while (career.getSnapshot().progress.current) match(career, 0) }
+
 const MEN: FighterId[] = ['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal']
 
 describe('прогресс и ход турнира', () => {
@@ -21,7 +24,7 @@ describe('прогресс и ход турнира', () => {
     for (const storage of [null, broken]) {
       const career = new Career(storage)
       expect(career.start('ayaal', 'easy')).toBe(true)
-      match(career, 0)
+      cup(career)
       expect(career.getSnapshot().progress.unlocked).toContain('dyuluur')
     }
   })
@@ -85,7 +88,7 @@ describe('прогресс и ход турнира', () => {
     const storage = memory()
     const [a, b] = [new Career(storage), new Career(storage)]
     b.start('ayaal', 'easy')
-    match(b, 0)
+    cup(b)
     window.dispatchEvent(new StorageEvent('storage', { key: PROGRESS_KEY, newValue: storage.data.get(PROGRESS_KEY)! }))
     a.start('ayaal', 'easy')
     const saved = JSON.parse(storage.data.get(PROGRESS_KEY)!)

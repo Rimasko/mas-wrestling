@@ -3,6 +3,8 @@
 pip install bpy numpy pillow scipy
 python tools/build_fighter.py исходник.glb apps/web/src/assets/ayaal [треугольников]
 Суставы берёт из tools/fighters/ayaal.json (имя по выходному файлу).
+С `--mesh рабочий.blend` сетку не упрощает, а берёт готовую (tools/remesh_fighter.py),
+число треугольников тогда не действует.
 Пишет ayaal.glb (сетка, скелет, веса, без картинок) и ayaal.jpg (цвет).
 """
 import json
@@ -17,8 +19,15 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 from scipy.ndimage import distance_transform_edt
 
-SRC, OUT = sys.argv[1], sys.argv[2]
-TRIS = int(sys.argv[3]) if len(sys.argv) > 3 else 20000
+ARGS = sys.argv[1:]
+MESH = None
+if '--mesh' in ARGS:
+    at = ARGS.index('--mesh')
+    MESH = ARGS[at + 1]
+    del ARGS[at:at + 2]
+SRC, OUT = ARGS[:2]
+TRIS = int(ARGS[2]) if len(ARGS) > 2 else 20000
+SIZE = 1536
 
 # Суставы правой стороны бойца (x < 0) в осях исходника: x, z. Глубина находится лучом,
 # а в depth задана там, где середина между стенками тела не сустав.
@@ -62,28 +71,34 @@ def joint(name, xz, side=1):
     return Vector((x * side, y, z))
 
 
-# Упрощение: лицо и кисти берегём, остальное сильнее.
-keep = body.vertex_groups.new(name='thin')
-co = np.empty(len(body.data.vertices) * 3)
-body.data.vertices.foreach_get('co', co)
-co = co.reshape(-1, 3)
-face = (co[:, 2] > 0.62) & (co[:, 2] < 0.86) & (co[:, 1] < 0)
-hand = np.abs(co[:, 0]) > 0.43
-idx = np.arange(len(co))
-keep.add(idx[~(face | hand)].tolist(), 1.0, 'REPLACE')
-keep.add(idx[face | hand].tolist(), 0.35, 'REPLACE')
-mod = body.modifiers.new('d', 'DECIMATE')
-mod.ratio = TRIS / len(body.data.polygons)
-mod.vertex_group = 'thin'
-mod.vertex_group_factor = 1.0
-mod.use_collapse_triangulate = True
-bpy.ops.object.modifier_apply(modifier='d')
-body.vertex_groups.remove(body.vertex_groups['thin'])
+old_uv = body.data.uv_layers.active.name
+if MESH:
+    # Готовая сетка: развёртки у неё ещё нет, цвет и нормали придут с исходника.
+    with bpy.data.libraries.load(MESH) as (_, put):
+        put.meshes = ['game']
+    body.data = put.meshes[0]
+    body.data.materials.clear()
+else:
+    # Упрощение: лицо и кисти берегём, остальное сильнее.
+    keep = body.vertex_groups.new(name='thin')
+    co = np.empty(len(body.data.vertices) * 3)
+    body.data.vertices.foreach_get('co', co)
+    co = co.reshape(-1, 3)
+    face = (co[:, 2] > 0.62) & (co[:, 2] < 0.86) & (co[:, 1] < 0)
+    hand = np.abs(co[:, 0]) > 0.43
+    idx = np.arange(len(co))
+    keep.add(idx[~(face | hand)].tolist(), 1.0, 'REPLACE')
+    keep.add(idx[face | hand].tolist(), 0.35, 'REPLACE')
+    mod = body.modifiers.new('d', 'DECIMATE')
+    mod.ratio = TRIS / len(body.data.polygons)
+    mod.vertex_group = 'thin'
+    mod.vertex_group_factor = 1.0
+    mod.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier='d')
+    body.vertex_groups.remove(body.vertex_groups['thin'])
 print('треугольников после упрощения:', len(body.data.polygons))
 
 # Новая развёртка и перенос цвета с исходника: после упрощения старая рвётся на швах.
-SIZE = 1536
-old_uv = body.data.uv_layers.active.name
 body.data.uv_layers.active = body.data.uv_layers.new(name='game')
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
@@ -146,6 +161,26 @@ fx, fy = (old[:, 0] * cw - 0.5).clip(0, cw - 1.01), (old[:, 1] * ch - 0.5).clip(
 x0, y0 = fx.astype(int), fy.astype(int)
 fx, fy = (fx - x0)[:, None], (fy - y0)[:, None]
 got = (pix[y0, x0] * (1 - fx) + pix[y0, x0 + 1] * fx) * (1 - fy) + (pix[y0 + 1, x0] * (1 - fx) + pix[y0 + 1, x0 + 1] * fx) * fy
+
+
+def rgb(code):
+    return np.array([int(code[i:i + 2], 16) for i in (1, 3, 5)], 'f4') / 255
+
+
+# Правки цвета из разметки: точки, похожие на `from`, сдвигаются к `to` и сохраняют свои тени,
+# а с `fill` — закрашиваются. `tint` и `light` — насколько далеко по оттенку и яркости ещё похоже,
+# `box` — где на теле: [|x| от, до, z от, z до].
+for rule in SPEC.get('color', []):
+    a, b = rgb(rule['from']), rgb(rule['to'])
+    total = np.maximum(got.sum(1), 1e-3)
+    off = np.maximum(np.abs(got / total[:, None] - a / a.sum()).sum(1) / rule.get('tint', 0.12), np.abs(np.log(total / a.sum())) / rule.get('light', 0.6))
+    much = np.clip((1 - off) / 0.4, 0, 1)
+    if 'box' in rule:
+        x0_, x1_, z0_, z1_ = rule['box']
+        u, v = np.abs(points[:, 0]), points[:, 2]
+        much *= np.clip(np.minimum.reduce([u - x0_, x1_ - u, v - z0_, z1_ - v]) / 0.015 + 1, 0, 1)
+    much = much[:, None]
+    got = (got * (1 - much) + much * (b if rule.get('fill') else got * b / a)).clip(0, 1)
 sheet = np.zeros((SIZE, SIZE, 3), 'f4')
 filled = np.zeros((SIZE, SIZE), bool)
 sheet[cells[:, 1], cells[:, 0]] = got
@@ -154,8 +189,14 @@ filled[cells[:, 1], cells[:, 0]] = True
 near_y, near_x = distance_transform_edt(~filled, return_distances=False, return_indices=True)
 sheet = sheet[near_y, near_x]
 Image.fromarray((sheet[::-1] * 255).round().astype('u1')).save(OUT + '.jpg', quality=88)
+if MESH:
+    smooth = np.array([v.normal[:] for v in source.data.vertices], 'f4')
+    corner = np.empty(len(source.data.loops), 'i4')
+    source.data.loops.foreach_get('vertex_index', corner)
+    walls = tri_points(source.data)
 bpy.data.objects.remove(source)
-body.data.uv_layers.remove(body.data.uv_layers[old_uv])
+if old_uv in body.data.uv_layers:
+    body.data.uv_layers.remove(body.data.uv_layers[old_uv])
 
 # Скелет.
 arm = bpy.data.armatures.new('rig')
@@ -213,11 +254,24 @@ ax, a0, a1 = SOFT['armpit']
 side = np.abs(at[:, 0])
 soft = ((side < hx) & (at[:, 2] > h0) & (at[:, 2] < h1)) | ((np.abs(side - ax) < 0.06) & (at[:, 2] > a0) & (at[:, 2] < a1))
 count = np.bincount(edges.ravel(), minlength=n)[:, None]
-for _ in range(14):
+rounds = 14
+if MESH:
+    # На частой сетке жёсткий край размытой области виден изломом, а то же число проходов размывает уже.
+    def fade(v, lo, hi, w=0.05):
+        return np.clip(np.minimum(v - lo, hi - v) / w + 1, 0, 1)
+
+    hip = fade(side, -1, hx) * fade(at[:, 2], h0, h1)
+    arm_pit = fade(side, ax - 0.06, ax + 0.06) * fade(at[:, 2], a0, a1)
+    force = 0.6 * np.maximum(hip, arm_pit)[:, None]
+    soft = force[:, 0] > 0
+    step = np.median(np.linalg.norm(at[edges[:, 0]] - at[edges[:, 1]], axis=1)[soft[edges].all(1)])
+    rounds = int(np.clip(14 * (0.025 / step) ** 2, 14, 150))
+    print('размытие весов, проходов:', rounds)
+for _ in range(rounds):
     near_sum = np.zeros_like(W)
     np.add.at(near_sum, edges[:, 0], W[edges[:, 1]])
     np.add.at(near_sum, edges[:, 1], W[edges[:, 0]])
-    W[soft] = (0.4 * W + 0.6 * near_sum / count)[soft]
+    W[soft] = ((1 - force) * W + force * near_sum / count if MESH else 0.4 * W + 0.6 * near_sum / count)[soft]
 for i in np.where(soft)[0]:
     for g in np.where(W[i] > 0.004)[0]:
         body.vertex_groups[int(g)].add([int(i)], float(W[i, g]), 'REPLACE')
@@ -291,6 +345,16 @@ if 'custom_normal' in body.data.attributes:
 bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
 bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
 
+if MESH:
+    # Нормали с подробного исходника: граница света и тени ровная, сколько бы треугольников ни осталось.
+    normals = []
+    for v in body.data.vertices:
+        at, _, face, far = tree.find_nearest(v.co)
+        k = bary(np.array([at[:]]), walls[face][None])[0].clip(0, 1)
+        n = Vector((k[:, None] * smooth[corner[face * 3:face * 3 + 3]]).sum(0))
+        # Узла пояса в исходнике нет, а в щелях ближайшей бывает чужая стенка: там остаётся своя нормаль.
+        normals.append(n.normalized() if far < 0.006 and n.dot(v.normal) > 0.2 * n.length > 0 else v.normal.copy())
+    body.data.normals_split_custom_set_from_vertices(normals)
 
 mat = bpy.data.materials.new('body')
 body.data.materials.clear()

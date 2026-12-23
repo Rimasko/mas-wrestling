@@ -1,20 +1,33 @@
 import { useEffect, useState } from 'react'
-import { FIGHTER_IDS } from 'bout'
-import { fighterPortrait } from '../../scene/portrait.ts'
-import { hasModel } from '../../scene/roster.ts'
+import type { FighterId } from 'bout'
+import { fetchAthlete } from '../../scene/athlete.ts'
+import { ROSTER } from '../../scene/roster.ts'
 import { Ornament } from '../Ornament.tsx'
 import { tap } from '../tap.ts'
 
-/** Пока снимаются портреты, скачиваются и разбираются все модели бойцов. */
-export function Splash({ onStart }: { onStart: () => void }) {
-  const ids = FIGHTER_IDS.filter(hasModel)
-  const [done, setDone] = useState(0)
+/** Портреты всех бойцов и модели выбранной пары: остальные модели скачаются, когда бойца выберут. */
+const download = (pair: readonly FighterId[]): Promise<unknown>[] => [
+  ...Object.values(ROSTER).map(({ portrait }) => {
+    const image = new Image()
+    image.src = portrait
+    return image.decode()
+  }),
+  ...pair.flatMap((id) => {
+    const entry = ROSTER[id]
+    return entry ? [fetchAthlete(entry.model, entry.map)] : []
+  }),
+]
+
+export function Splash({ pair, onStart }: { pair: readonly FighterId[]; onStart: () => void }) {
+  const [share, setShare] = useState(0)
   useEffect(() => {
-    // Неудачный снимок даёт null, а не ошибку, поэтому заставка не зависнет.
-    for (const id of ids) void fighterPortrait(id).then(() => setDone((n) => n + 1))
+    let live = true
+    let done = 0
+    const jobs = download(pair)
+    // Не скачалось — всё равно считаем: без картинки или модели играть можно, а заставка не зависнет.
+    for (const job of jobs) void job.catch(() => {}).then(() => { if (live) setShare(++done / jobs.length) })
+    return () => { live = false }
   }, [])
-  // Строгий режим React запускает эффект дважды, поэтому счётчик может перебрать.
-  const share = Math.min(1, done / ids.length)
   return (
     <div className="screen sheet splash">
       <Ornament />

@@ -143,9 +143,11 @@ node --experimental-strip-types e2e/arenas.mts <существующая пап�
 
 ## Ресурсы
 
-Файлы в `apps/web/src/assets` получены скриптами, руками их не правят:
+Файлы в `apps/web/src/assets` получены скриптами, руками их не правят. Исключение — сетка бойцов: её можно править в рабочем `.blend`, а скелет, веса, цвет и экспорт всё равно делает скрипт.
 
 - `tools/build_fighter.py` — модель из Meshy → `.glb` со скелетом и `.jpg` с цветом. Суставы берёт из `tools/fighters/<имя>.json`. Имена костей (`hips`, `upperL`, `index1R`…) использует `scene/athlete.ts`: меняй их в обоих местах.
+- `tools/remesh_fighter.py` — модель из Meshy → рабочий `.blend` с лёгкой сеткой, его берёт `build_fighter.py --mesh`. Порядок — в `docs/plans/5-fighter-models.md`, раздел «Сетка».
+- `tools/portraits.py` — портреты бойцов с рисунков-концептов → `assets/portrait/<id>.webp`. Рисунки (`docs/concepts/<id>/front.jpeg`) в git не лежат.
 - `tools/arena_textures.py` — картинки арен → `.webp`.
 - `tools/sounds.py` — дубли из `docs/sounds/takes` → `assets/sound`. Выбор дублей хранится в `docs/sounds/manifest.json`, меняется командой `python tools/sounds.py pick <id> 1,3`. Нужен ffmpeg. Проверки: `python tools/test_sounds.py` и `python tools/test_fetch_sounds.py`.
 

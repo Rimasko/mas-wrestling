@@ -1,12 +1,26 @@
 import { createBout, createMatch, FIGHTER_IDS } from 'bout'
 import { describe, expect, it } from 'vitest'
+import { ROSTER } from '../src/scene/roster.ts'
 import { access, pickPair, SEGMENTS, statBars } from '../src/ui/roster.ts'
 import { resultText } from '../src/ui/text.ts'
 
 describe('выбор пары', () => {
   const all = ['ayaal', 'dyuluur'] as const
-  it('боец без модели не выбирается', () => {
-    expect(pickPair(['ayaal', 'dyuluur'], 'me', 'aisen', all)).toEqual(['ayaal', 'dyuluur'])
+  it('боец без модели — «скоро» и не выбирается', () => {
+    const { aisen } = ROSTER
+    // Модели есть у всех, поэтому одну на время убираем.
+    delete ROSTER.aisen
+    try {
+      expect(access('aisen', ['ayaal', 'aisen'])).toBe('soon')
+      expect(pickPair(['ayaal', 'dyuluur'], 'me', 'aisen', [...all, 'aisen'])).toEqual(['ayaal', 'dyuluur'])
+      expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'aisen', all)).toEqual(['ayaal', 'dyuluur'])
+    } finally {
+      ROSTER.aisen = aisen
+    }
+    expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'aisen', all)).toEqual(['ayaal', 'aisen'])
+  })
+
+  it('соперник из другой группы не выбирается', () => {
     expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'tuyaara', all)).toEqual(['ayaal', 'dyuluur'])
   })
 
@@ -26,7 +40,7 @@ describe('открытые и закрытые', () => {
     expect(access('dyuluur', ['ayaal'])).toBe('locked')
     expect(access('dyuluur', ['ayaal'], ['dyuluur'])).toBe('beaten')
     expect(access('dyuluur', ['dyuluur'], ['dyuluur'])).toBe('ready')
-    expect(access('tuyaara', ['ayaal', 'tuyaara'])).toBe('soon')
+    expect(access('tuyaara', ['ayaal', 'tuyaara'])).toBe('ready')
     expect(pickPair(['ayaal', 'dyuluur'], 'me', 'dyuluur', ['ayaal'])).toEqual(['ayaal', 'dyuluur'])
     // Обмен местами посадил бы игрока за закрытого.
     expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'ayaal', ['ayaal'])).toEqual(['ayaal', 'dyuluur'])

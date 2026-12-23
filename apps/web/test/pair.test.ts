@@ -1,9 +1,9 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
 import { describe, expect, it, vi } from 'vitest'
+import { FIGHTER_IDS } from 'bout'
 import type { FighterId } from 'bout'
 import type { Puppet } from '../src/scene/mannequin.ts'
 import { createPair } from '../src/scene/pair.ts'
-import { createPortraits } from '../src/scene/portrait.ts'
 import { hasModel } from '../src/scene/roster.ts'
 
 function puppet() {
@@ -20,9 +20,8 @@ function loader() {
 }
 const tick = () => new Promise((r) => setTimeout(r))
 
-it('модели есть только у двоих', () => {
-  expect(['ayaal', 'dyuluur'].map((id) => hasModel(id as FighterId))).toEqual([true, true])
-  expect(hasModel('keskil')).toBe(false)
+it('у кого есть модели', () => {
+  expect(FIGHTER_IDS.filter(hasModel)).toEqual(['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal', 'tuyaara', 'sardaana'])
 })
 
 describe('пара на сцене', () => {
@@ -60,35 +59,5 @@ describe('пара на сцене', () => {
     expect(scene.children).not.toContain(late.group)
     expect(late.freed).toHaveBeenCalled()
     expect(pair.people[0]).toBe(fresh)
-  })
-})
-
-describe('портреты', () => {
-  it('снимает один раз, по очереди, и закрывает контекст после очереди', async () => {
-    const shoot = vi.fn(async (id: FighterId) => `data:${id}`)
-    const close = vi.fn()
-    const open = vi.fn(() => ({ shoot, close }))
-    const portrait = createPortraits(open)
-    const all = await Promise.all([portrait('ayaal'), portrait('dyuluur'), portrait('ayaal')])
-    expect(all).toEqual(['data:ayaal', 'data:dyuluur', 'data:ayaal'])
-    await tick()
-    expect(shoot).toHaveBeenCalledTimes(2)
-    expect(open).toHaveBeenCalledTimes(1)
-    expect(close).toHaveBeenCalledTimes(1)
-  })
-
-  it('неудачу не запоминает', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    let fail = true
-    const portrait = createPortraits(() => ({
-      shoot: async () => {
-        if (fail) throw new Error('нет сети')
-        return 'ok'
-      },
-      close: () => {},
-    }))
-    expect(await portrait('ayaal')).toBeNull()
-    fail = false
-    expect(await portrait('ayaal')).toBe('ok')
   })
 })
