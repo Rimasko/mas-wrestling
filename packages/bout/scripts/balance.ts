@@ -1,4 +1,5 @@
 import { createAi, createBout, tickBout } from '../src/index.ts'
+import { PAIRS, pairShare } from './pairs.ts'
 import { runaway, skilled } from './players.ts'
 import type { Ai, BoutState, Intent, Level } from '../src/index.ts'
 
@@ -38,3 +39,8 @@ function duel(a: string, b: string, count = 300) {
 for (const l of ['easy', 'normal', 'hard']) duel(l, l)
 duel('hard', 'easy'); duel('hard', 'normal'); duel('normal', 'easy')
 for (const name of Object.keys(makers).slice(0, 7)) for (const l of ['easy', 'normal', 'hard']) duel(name, l)
+
+console.log('\nПары бойцов: доля побед первого; цель 40–60%, у чемпиона до 65%')
+for (const level of ['easy', 'normal', 'hard'] as const) {
+  for (const [a, b] of PAIRS) console.log(`${level.padEnd(7)}${a} – ${b}`.padEnd(30), `${Math.round(pairShare(a, b, level, 1200) * 100)}%`)
+}
