@@ -86,6 +86,17 @@ describe.each([
     for (const name of ['handL', 'head', 'index3R']) expect(at(name).toArray().every(Number.isFinite), name).toBe(true)
   })
 
+  it('упавший лежит: шея не сломана, руки на полу, а не в нём', () => {
+    for (let i = 0; i < 40; i++) hero.setPose({ ...pose, x: 0, lean: -1.42, slide: -0.42, hands: null })
+    const back = at('neck').sub(at('chest'))
+    expect(back.angleTo(at('head').sub(at('neck')))).toBeLessThan(0.5)
+    for (const t of ['L', 'R']) for (const bone of ['fore', 'hand']) {
+      const { y } = at(`${bone}${t}`)
+      expect(y, `${bone}${t}`).toBeGreaterThan(0)
+      expect(y, `${bone}${t}`).toBeLessThan(0.25)
+    }
+  })
+
   it('на награждении стоит и держит мас над головой', () => {
     if (side !== -1) return
     const mas = hero.raise(0.55)

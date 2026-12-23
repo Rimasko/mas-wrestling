@@ -171,7 +171,7 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
             // Мас вырван: отлетает назад по дуге и падает на спину.
             const fly = 1 - (1 - endK) ** 2
             lean = lerp(lean, -1.42, Math.min(1, endK * 1.6))
-            slide = -0.55 * fly
+            slide = -0.42 * fly
             lift = Math.sin(Math.PI * endK) * 0.18
           }
           else if (s.reason === 'fell') {
@@ -180,7 +180,7 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
             const drop = Math.min(1, endK * 1.4)
             lean = lerp(lean, -1.25, drop)
             roll = lerp(roll, dir * 0.6, drop)
-            slide = -0.4 * drop
+            slide = -0.27 * drop
           }
         }
         const half = side === 0 ? 0.19 : 0.085

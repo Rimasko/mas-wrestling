@@ -92,6 +92,8 @@ export class Athlete implements Puppet {
   private shadow = shadowBlob()
   private facing: number
   private open = 0
+  /** Насколько боец лежит на спине без маса: 0 — сидит, 1 — лежит. */
+  private flat = 0
   /** Расстояние от таза до доски в последней позе с масом. */
   private seat: number
 
@@ -121,6 +123,8 @@ export class Athlete implements Puppet {
     const across = p.hands ? p.hands[1].clone().sub(p.hands[0]).normalize() : new Vector3(1, 0, 0)
     this.open += ((p.hands ? 0 : 1) - this.open) * 0.2
 
+    const down = p.hands ? 0 : Math.min(1, Math.max(0, (-p.lean - 0.5) / 0.6))
+    this.flat = down * down * (3 - 2 * down)
     if (p.hands) this.hold(hip, p, p.hands, across)
     else {
       // Мас отпущен: тело уходит оттуда, где его держали руки.
@@ -154,6 +158,7 @@ export class Athlete implements Puppet {
     const mas = new Vector3(0, this.place.get('upperL')!.y + this.armLength() * 0.98, z + 0.06)
     const across = new Vector3(1, 0, 0)
     this.open = 0
+    this.flat = 0
     for (const s of [-1, 1] as const) {
       this.arm(s * this.side > 0 ? 'R' : 'L', s, mas.clone().addScaledVector(across, s * 0.19), across)
     }
@@ -265,11 +270,13 @@ export class Athlete implements Puppet {
     }
     // Голова держит взгляд на сопернике, как бы ни наклонился корпус.
     const chestUp = up(top, 1)
-    const look = turnY(new Vector3(0, -0.2, facing), 0.8)
+    // Упавший кладёт голову вслед за спиной: иначе шея ломалась бы под прямым углом.
+    const { flat } = this
+    const look = mix(turnY(new Vector3(0, -0.2, facing), 0.8), front(top, 1), flat)
     this.follow('chest', 'neck')
-    this.aim('neck', Y, Z, mix(chestUp, Y, 0.45), mix(front(lean, 1), look, 0.5))
+    this.aim('neck', Y, Z, mix(chestUp, Y, 0.45 - 0.33 * flat), mix(front(lean, 1), look, 0.5))
     this.follow('neck', 'head')
-    this.aim('head', Y, Z, mix(chestUp, Y, 0.8), look)
+    this.aim('head', Y, Z, mix(chestUp, Y, 0.8 - 0.58 * flat), look)
     for (const t of ['L', 'R']) {
       this.follow('chest', `clav${t}`)
       this.turn.set(`clav${t}`, this.turn.get('chest')!.clone())
@@ -287,21 +294,22 @@ export class Athlete implements Puppet {
   }
 
   private arm(tag: Tag, s: number, grip: Vector3 | null, across: Vector3): void {
-    const { side } = this
+    const { side, flat } = this
     const shoulder = this.place.get(`upper${tag}`)!
-    const free = shoulder.clone().add(new Vector3(s * 0.22, -0.3, side * 0.1))
-    free.y = Math.max(0.08, free.y)
+    // Лёжа руки раскинуты по полу, ладонями вверх.
+    const free = shoulder.clone().add(mix(new Vector3(s * 0.22, -0.3, side * 0.1), new Vector3(s * 0.4, -0.3, side * -0.16), flat))
+    free.y = Math.max(0.08 - 0.03 * flat, free.y)
     const w = grip ? this.wrist(shoulder, grip, across) : null
     const upper = this.rest(`upper${tag}`, `fore${tag}`)
     const fore = this.rest(`fore${tag}`, `hand${tag}`)
-    const pole = new Vector3(s * 0.75, -0.75, side * 0.2)
+    const pole = mix(new Vector3(s * 0.75, -0.75, side * 0.2), new Vector3(s * 0.5, 0, side), grip ? 0 : flat)
     const ik = solveTwoBone(shoulder, w?.at ?? free, pole, upper.length() * this.build.scale, fore.length() * this.build.scale)
     const back = new Vector3(0, 0, -1)
     const elbow = pole.clone().normalize()
     const foreDir = ik.end.clone().sub(ik.joint)
     this.aim(`upper${tag}`, upper, back, ik.joint.clone().sub(shoulder), elbow)
     // Предплечье доворачивается к кисти наполовину, чтобы запястье не скручивалось.
-    const handBack = w?.back ?? elbow.clone().negate()
+    const handBack = w?.back ?? mix(elbow.clone().negate(), new Vector3(0, -1, 0), flat)
     this.aim(`fore${tag}`, fore, back, foreDir, mix(elbow, handBack.clone().negate(), 0.5))
 
     const knuckles = this.rest(`index1${tag}`, `pinky1${tag}`).setZ(0).normalize()
