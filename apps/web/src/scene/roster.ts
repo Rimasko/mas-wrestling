@@ -8,6 +8,8 @@ import keskilMap from '../assets/keskil.jpg'
 import keskilModel from '../assets/keskil.glb?url'
 import tuyaaraMap from '../assets/tuyaara.jpg'
 import tuyaaraModel from '../assets/tuyaara.glb?url'
+import aisenMap from '../assets/aisen.jpg'
+import aisenModel from '../assets/aisen.glb?url'
 import type { Build } from './athlete.ts'
 
 export interface RosterEntry {
@@ -40,6 +42,12 @@ export const ROSTER: Partial<Record<FighterId, RosterEntry>> = {
     model: tuyaaraModel,
     map: tuyaaraMap,
     build: { scale: 0.87, hip: { y: 0.122, z: 0.57 }, reach: [0.43, 0.76], ankle: { y: 0.049, z: 0.094 }, palm: { along: 0.061, under: 0.032 }, stance: 0.125, toe: 0.43 },
+  },
+  // Самый лёгкий из мужчин.
+  aisen: {
+    model: aisenModel,
+    map: aisenMap,
+    build: { scale: 0.88, hip: { y: 0.125, z: 0.575 }, reach: [0.43, 0.765], ankle: { y: 0.05, z: 0.096 }, palm: { along: 0.064, under: 0.033 }, stance: 0.125, toe: 0.43 },
   },
 }
 
