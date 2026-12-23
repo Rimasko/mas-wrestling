@@ -16,5 +16,6 @@
     {"from": "#e1a183", "to": "#f8c8a5"},
     {"from": "#2c7c8a", "to": "#42a2a9", "tint": 0.15, "box": [0.0, 0.3, -0.3, 0.66]},
     {"from": "#c9cbcb", "to": "#f6f6f3", "tint": 0.08, "light": 0.4}
-  ]
+  ],
+  "armhole": {"skin": "#f8c8a5", "cloth": "#42a2a9", "trim": "#f6f6f3", "width": 0.015, "radius": 0.076, "clear": 0.026, "pull": 0.38}
 }
