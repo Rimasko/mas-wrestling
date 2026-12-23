@@ -1,7 +1,25 @@
 import { FIGHTERS } from 'bout'
-import type { BoutState, EndReason, FighterId, MatchState, Stage } from 'bout'
+import type { BoutState, Division, EndReason, FighterId, MatchState, Stage } from 'bout'
+import type { BracketSize } from 'tournament'
 
 export const STAGE_NAMES: Record<Stage, string> = { quarterfinal: 'Четвертьфинал', semifinal: 'Полуфинал', final: 'Финал' }
+
+/** Название турнира: пока соперник один, это не кубок на много кругов, а вызов. */
+export function cupTitle(size: BracketSize, isChampion: boolean, division: Division): string {
+  if (size > 2) return `Кубок · ${division === 'women' ? 'женщины' : 'мужчины'}`
+  return division === 'men' && !isChampion ? 'Вызов чемпиону' : 'Бой за кубок'
+}
+
+/** «1 очко», «2 очка», «5 очков». */
+export function points(n: number): string {
+  const ten = n % 10
+  const hundred = n % 100
+  if (hundred < 11 || hundred > 14) {
+    if (ten === 1) return `${n} очко`
+    if (ten >= 2 && ten <= 4) return `${n} очка`
+  }
+  return `${n} очков`
+}
 
 /** Окончание глагола прошедшего времени по группе бойца. */
 export const past = (id: FighterId, stem: string): string => (FIGHTERS[id].division === 'women' ? `${stem}а` : stem)

@@ -8,9 +8,11 @@ export interface MenuActions {
   onOnline?: () => void
   onLeaderboard?: () => void
   onSettings: () => void
+  /** Что случилось, пока игрока не было. */
+  notice?: string
 }
 
-export function Menu({ onContinue, onTournament, onFree, onOnline, onLeaderboard, onSettings }: MenuActions) {
+export function Menu({ onContinue, onTournament, onFree, onOnline, onLeaderboard, onSettings, notice }: MenuActions) {
   const items = [
     ['Продолжить турнир', onContinue],
     ['Турнир', onTournament],
@@ -28,6 +30,7 @@ export function Menu({ onContinue, onTournament, onFree, onOnline, onLeaderboard
             <button key={label} className={i === 0 ? 'btn primary' : 'btn'} autoFocus={i === 0} onClick={action}>{label}</button>
           ))}
         </nav>
+        {notice && <p className="notice" role="status">{notice}</p>}
         <button className="btn gear" aria-label="Настройки" onClick={onSettings}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="6.5" />

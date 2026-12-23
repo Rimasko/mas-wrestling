@@ -1,22 +1,33 @@
 import { createBout, createMatch, FIGHTER_IDS } from 'bout'
 import { describe, expect, it } from 'vitest'
-import { pickPair, SEGMENTS, statBars } from '../src/ui/roster.ts'
+import { access, pickPair, SEGMENTS, statBars } from '../src/ui/roster.ts'
 import { resultText } from '../src/ui/text.ts'
 
 describe('выбор пары', () => {
+  const all = ['ayaal', 'dyuluur'] as const
   it('боец без модели не выбирается', () => {
-    expect(pickPair(['ayaal', 'dyuluur'], 'me', 'aisen')).toEqual(['ayaal', 'dyuluur'])
-    expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'tuyaara')).toEqual(['ayaal', 'dyuluur'])
+    expect(pickPair(['ayaal', 'dyuluur'], 'me', 'aisen', all)).toEqual(['ayaal', 'dyuluur'])
+    expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'tuyaara', all)).toEqual(['ayaal', 'dyuluur'])
   })
 
   it('занятый другим боец меняет пару местами', () => {
-    expect(pickPair(['ayaal', 'dyuluur'], 'me', 'dyuluur')).toEqual(['dyuluur', 'ayaal'])
-    expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'ayaal')).toEqual(['dyuluur', 'ayaal'])
+    expect(pickPair(['ayaal', 'dyuluur'], 'me', 'dyuluur', all)).toEqual(['dyuluur', 'ayaal'])
+    expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'ayaal', all)).toEqual(['dyuluur', 'ayaal'])
   })
 
   it('повторный выбор ничего не меняет', () => {
-    expect(pickPair(['ayaal', 'dyuluur'], 'me', 'ayaal')).toEqual(['ayaal', 'dyuluur'])
-    expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'dyuluur')).toEqual(['ayaal', 'dyuluur'])
+    expect(pickPair(['ayaal', 'dyuluur'], 'me', 'ayaal', all)).toEqual(['ayaal', 'dyuluur'])
+    expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'dyuluur', all)).toEqual(['ayaal', 'dyuluur'])
+  })
+})
+
+describe('открытые и закрытые', () => {
+  it('за закрытого играть нельзя, против него — можно', () => {
+    expect(access('dyuluur', ['ayaal'])).toBe('locked')
+    expect(access('tuyaara', ['ayaal', 'tuyaara'])).toBe('soon')
+    expect(pickPair(['ayaal', 'dyuluur'], 'me', 'dyuluur', ['ayaal'])).toEqual(['ayaal', 'dyuluur'])
+    // Обмен местами посадил бы игрока за закрытого.
+    expect(pickPair(['ayaal', 'dyuluur'], 'opp', 'ayaal', ['ayaal'])).toEqual(['ayaal', 'dyuluur'])
   })
 })
 

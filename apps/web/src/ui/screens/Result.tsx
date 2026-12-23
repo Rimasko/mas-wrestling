@@ -3,12 +3,16 @@ import type { BoutState, FighterId, MatchState } from 'bout'
 import { resultText } from '../text.ts'
 import { tap } from '../tap.ts'
 
-export function Result({ match, bout, fighters, onNext, onMenu }: {
+export function Result({ match, bout, fighters, notes = [], nextLabel = match.over ? 'Ещё раз' : 'Дальше', onNext, onMenu }: {
   match: MatchState
   bout: BoutState
   fighters: readonly [FighterId, FighterId]
+  /** Турнирные строки: очки, открытый боец, переигровка. */
+  notes?: string[]
+  nextLabel?: string
   onNext: () => void
-  onMenu: () => void
+  /** Без обработчика кнопки нет: перед награждением уходить некуда. */
+  onMenu?: () => void
 }) {
   const { title, text } = resultText(match, bout, fighters)
   const [me, opp] = fighters
@@ -21,9 +25,10 @@ export function Result({ match, bout, fighters, onNext, onMenu }: {
         <span className="opp">{FIGHTERS[opp].name}</span>
       </p>
       <p className="lead">{text}</p>
+      {notes.map((note) => <p key={note} className="note">{note}</p>)}
       <div className="row">
-        <button className="btn primary" autoFocus {...tap(onNext)}>{match.over ? 'Ещё раз' : 'Дальше'}</button>
-        <button className="btn" {...tap(onMenu)}>Меню</button>
+        <button className="btn primary" autoFocus {...tap(onNext)}>{nextLabel}</button>
+        {onMenu && <button className="btn" {...tap(onMenu)}>Меню</button>}
       </div>
     </div>
   )

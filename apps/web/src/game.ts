@@ -21,6 +21,12 @@ export interface Fight {
   score?: [number, number]
   /** При равенстве после трёх схваток идут дополнительные. */
   untilWinner?: boolean
+  /** Предупреждения, с которыми продолжается поединок: [свои, соперника]. */
+  warnings?: [number, number]
+  /** Seed схватки; без него идёт по порядку. */
+  seed?: number
+  /** Схватка началась: прозвучало «Чэ!» или кто-то его опередил. Может вызываться не раз. */
+  onStart?: () => void
   /** Итог каждой схватки. */
   onBout?: (match: MatchState, bout: BoutState) => void
   /** Итог поединка; с ним поединок считается турнирным. */
@@ -72,6 +78,7 @@ export interface Snapshot {
 }
 
 const RESULT_DELAY = 1.4
+const SEED_STEP = 7919
 const scoreKey = (m: MatchState) => `${m.score.join(':')} ${m.round} ${m.over}`
 
 /** Связывает бой, ввод, соперника и экраны. Про React и Three.js не знает. */
@@ -137,6 +144,9 @@ export class Game {
       this.match.score = [...fight.score]
       this.match.round = fight.score[0] + fight.score[1]
     }
+    if (fight.warnings) this.match.warnings = [...fight.warnings]
+    // `begin` прибавляет шаг перед схваткой.
+    if (fight.seed !== undefined) this.seed = (fight.seed - SEED_STEP) | 0
     this.begin()
   }
 
@@ -189,7 +199,7 @@ export class Game {
 
   private begin(): void {
     const { fighters: [me, opp], level, stage } = this.fight
-    this.seed = (this.seed + 7919) | 0
+    this.seed = (this.seed + SEED_STEP) | 0
     this.bout = createBout(this.seed, this.match.warnings, [FIGHTERS[me].stats, FIGHTERS[opp].stats])
     this.ai = createFighterAi(1, opp, level, this.seed + 1, stage)
     this.input.releaseAll()
@@ -223,6 +233,7 @@ export class Game {
     const events = tickBout(this.bout, [this.input.take(), this.ai.decide(this.bout)])
     for (const e of events) {
       this.emit(e)
+      if (e.type === 'go' || e.type === 'falseStart') this.fight.onStart?.()
       if (e.type === 'end') {
         recordBout(this.match, this.bout)
         const { onBout, onMatch } = this.fight

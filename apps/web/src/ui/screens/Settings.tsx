@@ -8,17 +8,20 @@ export interface SettingsProps {
   toggleQuality: () => void
   sound: boolean
   toggleSound: () => void
+  /** Нет в паузе: стирать прогресс посреди поединка нечем оправдать. */
+  onErase?: () => void
   onBack: () => void
 }
 
-// Музыки в игре нет, поэтому и переключателя нет. «Стереть прогресс» появится вместе с прогрессом.
-export function Settings({ quality, toggleQuality, sound, toggleSound, onBack }: SettingsProps) {
+// Музыки в игре нет, поэтому и переключателя нет.
+export function Settings({ quality, toggleQuality, sound, toggleSound, onErase, onBack }: SettingsProps) {
   return (
     <Screen name="settings" title="Настройки" onBack={onBack}>
       <div className="row">
         <button className="btn" autoFocus {...tap(toggleQuality)}>Графика: {quality === 'high' ? 'полная' : 'простая'}</button>
         {/* Прямо из обработчика касания: позже браузер может не дать завести звук. */}
         <button className="btn" {...tap(toggleSound)}>Звук: {sound ? 'включён' : 'выключен'}</button>
+        {onErase && <button className="btn" onClick={onErase}>Стереть прогресс</button>}
       </div>
       <h3>Управление</h3>
       <Controls />

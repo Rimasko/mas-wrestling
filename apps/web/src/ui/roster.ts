@@ -1,21 +1,35 @@
 import { FIGHTER_IDS, FIGHTERS } from 'bout'
 import type { FighterId, FighterStats } from 'bout'
+import { CHAMPION } from 'tournament'
 import { hasModel } from '../scene/roster.ts'
 
 export type Slot = 'me' | 'opp'
+/** `soon` — модели ещё нет, `locked` — за этого бойца пока нельзя играть. */
+export type Access = 'ready' | 'locked' | 'soon'
+
+export const access = (id: FighterId, unlocked: readonly FighterId[]): Access =>
+  !hasModel(id) ? 'soon' : unlocked.includes(id) ? 'ready' : 'locked'
+
+/** Как открыть бойца: чемпиона даёт только кубок. */
+export const unlockHint = (id: FighterId): string => (id === CHAMPION[FIGHTERS[id].division] ? 'за кубок' : 'победи')
 
 /**
- * Пара после выбора бойца на место `slot`. Боец без модели не выбирается, соперник всегда из той же
- * группы, а выбор уже занятого бойца меняет их местами — так пара не превращается в двух близнецов.
+ * Пара после выбора бойца на место `slot`. Боец без модели не выбирается, играть можно только
+ * открытым (против — любым из той же группы), а выбор уже занятого бойца меняет их местами —
+ * так пара не превращается в двух близнецов.
  */
-export function pickPair(pair: [FighterId, FighterId], slot: Slot, id: FighterId): [FighterId, FighterId] {
+export function pickPair(
+  pair: [FighterId, FighterId], slot: Slot, id: FighterId, unlocked: readonly FighterId[],
+): [FighterId, FighterId] {
   const [me, opp] = pair
   const same = (a: FighterId, b: FighterId) => FIGHTERS[a].division === FIGHTERS[b].division
   if (!hasModel(id)) return pair
   if (slot === 'opp') {
     if (!same(id, me)) return pair
-    return id === me ? [opp, me] : [me, id]
+    if (id !== me) return [me, id]
+    return unlocked.includes(opp) ? [opp, me] : pair
   }
+  if (!unlocked.includes(id)) return pair
   const next = id === opp ? me : opp
   if (same(next, id)) return [id, next]
   return [id, FIGHTER_IDS.find((o) => o !== id && hasModel(o) && same(o, id)) ?? id]

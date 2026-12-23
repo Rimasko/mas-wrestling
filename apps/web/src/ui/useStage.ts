@@ -18,10 +18,12 @@ export interface StageProps {
   fighters: [FighterId, FighterId]
   /** Не бой и не итог: камера облетает арену, фон тише. */
   menu: boolean
+  /** Награждение этого бойца; null — обычная сцена. */
+  award: FighterId | null
 }
 
 /** Сцена и звук: создаются один раз и дальше следуют за тем, что выбрано на экранах. */
-export function useStage(game: Game, canvas: RefObject<HTMLCanvasElement | null>, { arena, quality, sound, fighters, menu }: StageProps) {
+export function useStage(game: Game, canvas: RefObject<HTMLCanvasElement | null>, { arena, quality, sound, fighters, menu, award }: StageProps) {
   const view = useRef<BoutView | null>(null)
   const audio = useRef<{ mixer: Mixer; track: Soundtrack } | null>(null)
   const [failed, setFailed] = useState(false)
@@ -98,6 +100,7 @@ export function useStage(game: Game, canvas: RefObject<HTMLCanvasElement | null>
     view.current?.setMenu(menu)
     audio.current?.track.setMenu(menu)
   }, [menu])
+  useEffect(() => view.current?.setAward(award), [award])
   useEffect(() => audio.current?.track.setArena(arena), [arena])
   useEffect(() => audio.current?.mixer.setEnabled(sound), [sound])
 

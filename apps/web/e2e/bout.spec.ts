@@ -15,11 +15,19 @@ const fight = async (page: Page, level = 'Лёгкий') => {
   await expect(page.locator('.hud')).toBeVisible()
 }
 
+/** Перезагрузка обрывает ещё идущую загрузку модели, и уходящая страница пишет об этом: это не ошибка игры. */
+let leaving = false
+const reload = async (page: Page) => {
+  leaving = true
+  await page.reload()
+  leaving = false
+}
+
 let errors: string[]
 test.beforeEach(async ({ page }, info) => {
   errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('console', (m) => { if (m.type() === 'error' && !leaving) errors.push(m.text()) })
   // Справка перед первым боем мешала бы каждому тесту; у неё свой.
   if (!info.title.startsWith('справка')) await page.addInitScript(() => localStorage.setItem('mas.help', 'seen'))
   await page.goto('/')
@@ -142,7 +150,7 @@ test('арену можно выбрать, выбор запоминается,
   for (const name of ['Спортзал', 'Ысыах', 'Профарена']) {
     await button(page, 'Свободный бой').click()
     await button(page, name).click()
-    await page.reload()
+    await reload(page)
     await enter(page)
     await button(page, 'Свободный бой').click()
     await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
@@ -156,7 +164,7 @@ test('арену можно выбрать, выбор запоминается,
 test('простая графика включается и запоминается', async ({ page }) => {
   await button(page, 'Настройки').click()
   await button(page, 'Графика: полная').click()
-  await page.reload()
+  await reload(page)
   await enter(page)
   await button(page, 'Настройки').click()
   await expect(button(page, 'Графика: простая')).toBeVisible()
@@ -168,7 +176,7 @@ test('простая графика включается и запоминает
 test('звук выключается в настройках меню и паузы и запоминается', async ({ page }) => {
   await button(page, 'Настройки').click()
   await button(page, 'Звук: включён').click()
-  await page.reload()
+  await reload(page)
   await enter(page)
   await button(page, 'Настройки').click()
   await expect(button(page, 'Звук: выключен')).toBeVisible()
@@ -178,7 +186,7 @@ test('звук выключается в настройках меню и пау
   await button(page, 'Пауза').click()
   await button(page, 'Настройки').click()
   await button(page, 'Звук: выключен').click()
-  await page.reload()
+  await reload(page)
   await enter(page)
   await button(page, 'Настройки').click()
   await expect(button(page, 'Звук: включён')).toBeVisible()
@@ -232,7 +240,7 @@ test('бой со звуком идёт без ошибок: фон, «Чэ!», 
       start.apply(this, args)
     }
   })
-  await page.reload()
+  await reload(page)
   await expect(button(page, 'Нажми, чтобы начать')).toBeVisible({ timeout: 60_000 })
   expect(swapped).toBe(true)
   const count = (id: string) => page.evaluate(`window.__audio.count('${id}')`)
@@ -306,7 +314,7 @@ test('справка показывается только перед самым
   await expect(page.getByRole('heading', { name: 'Как бороться' })).toBeVisible()
   await button(page, 'Понятно').click()
   await expect(page.locator('.hud')).toBeVisible()
-  await page.reload()
+  await reload(page)
   await enter(page)
   await button(page, 'Свободный бой').click()
   await button(page, 'Готов').click()
@@ -314,13 +322,19 @@ test('справка показывается только перед самым
   await expect(page.getByRole('heading', { name: 'Как бороться' })).toBeHidden()
 })
 
-test('выбранные бойцы доходят до «против» и боя, «скоро» не выбирается', async ({ page }) => {
+test('выбранные бойцы доходят до «против» и боя, «скоро» и закрытые не выбираются', async ({ page }) => {
   await button(page, 'Свободный бой').click()
   await expect(button(page, 'Туйаара — скоро')).toBeDisabled()
+  await expect(button(page, 'Дьулуур — закрыт, за кубок')).toBeDisabled()
+  // Дальше — за чемпиона, открытого кубком.
+  await page.evaluate(() => localStorage.setItem('mas.progress.v1', JSON.stringify({ deviceId: 'e2e', unlocked: ['dyuluur'] })))
+  await reload(page)
+  await enter(page)
+  await button(page, 'Свободный бой').click()
   await button(page, 'Дьулуур').click()
   await expect(button(page, 'Ты: Дьулуур')).toBeVisible()
   await expect(button(page, 'Соперник: Айаал')).toBeVisible()
-  await page.reload()
+  await reload(page)
   await enter(page)
   await button(page, 'Свободный бой').click()
   await button(page, 'Готов').click()
@@ -345,14 +359,17 @@ test('перед «Чэ!» на экране «Олор!», потом «Бэл�
 })
 
 test('с клавиатуры: от заставки до боя и назад по Escape', async ({ page }) => {
-  await page.reload()
+  await reload(page)
   await expect(button(page, 'Нажми, чтобы начать')).toBeFocused({ timeout: 60_000 })
   await page.keyboard.press('Enter')
-  await expect(button(page, 'Свободный бой')).toBeFocused()
+  await expect(button(page, 'Турнир')).toBeFocused()
+  // Safari не переходит по кнопкам табуляцией, поэтому фокус ставим напрямую.
+  await button(page, 'Свободный бой').focus()
   await page.keyboard.press('Enter')
   await expect(button(page, 'Готов')).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(button(page, 'Свободный бой')).toBeFocused()
+  await expect(button(page, 'Турнир')).toBeFocused()
+  await button(page, 'Свободный бой').focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await expect(page.locator('.hud')).toBeVisible()

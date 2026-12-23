@@ -108,13 +108,14 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .tile .portrait { flex: 1; min-height: 0; width: 100%; }
 .tile[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--gold); background-color: #3a2f17; background-blend-mode: screen; }
 .tile:disabled { filter: brightness(0.55); }
-.tile.soon span:last-child { color: var(--rime); }
-/* Замок у бойцов, которых пока нет. */
-.tile.soon::after {
+.tile.closed span:last-child { color: var(--rime); }
+.tile.locked span:last-child { color: var(--gold); }
+/* Замок у бойцов, которых пока нет или которых ещё не открыли. */
+.tile.closed::after {
   content: ''; position: absolute; top: 30%; left: 50%; width: 14px; height: 11px; margin-left: -7px; border-radius: 2px; background: var(--snow);
   box-shadow: 0 0 0 2px var(--night);
 }
-.tile.soon .portrait::after {
+.tile.closed .portrait::after {
   content: ''; position: absolute; top: calc(30% - 8px); left: 50%; width: 10px; height: 10px; margin-left: -5px; border: 2px solid var(--snow); border-bottom: 0; border-radius: 5px 5px 0 0;
 }
 .portrait { position: relative; display: block; aspect-ratio: 1; }
@@ -137,6 +138,47 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .score { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; width: min(100%, 560px); font: 700 24px var(--display); text-transform: uppercase; }
 .score b { font-size: 40px; font-variant-numeric: tabular-nums; }
 .score .me { text-align: right; color: #8dbbff; } .score .opp { text-align: left; color: #ff9d98; }
+
+/* Турнир: выбор бойца, сетка, награждение, таблица, переспрос. */
+.solo .picker { grid-template-columns: minmax(150px, 220px) auto; }
+.note { font-size: 13px; color: var(--rime); text-wrap: balance; }
+.menu .notice { width: min(280px, 40vw); margin-top: 6px; font-size: 13px; color: var(--gold); }
+
+.sheet.bracket, .sheet.board { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+.bracket .content { gap: 4px; }
+.foot { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: left; }
+.foot p { line-height: 1.25; }
+.rounds { display: flex; gap: clamp(14px, 3vw, 40px); justify-content: center; align-items: stretch; width: 100%; }
+.round { display: flex; flex-direction: column; gap: 2px; flex: 0 1 180px; min-height: clamp(150px, 56vh, 420px); }
+.pairs { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 4px; }
+.round small { font-size: 12px; color: var(--ice); }
+.pair { position: relative; display: grid; gap: 2px; }
+/* Ветка к следующему кругу. */
+.pair::after { content: ''; position: absolute; left: 100%; top: 25%; bottom: 25%; width: 8px; border: solid var(--bark); border-width: 2px 2px 2px 0; }
+.pair.mine::after { border-color: var(--gold); }
+.cell { display: flex; align-items: center; gap: 6px; height: clamp(24px, 6.6vh, 48px); padding: 0 8px 0 2px; background: var(--panel); clip-path: var(--cut); font-size: 13px; text-align: left; }
+.cell .portrait { height: 100%; flex: none; }
+.cell.mine { background: #3a2f17; box-shadow: inset 0 0 0 2px var(--gold); font-weight: 700; }
+.cell.out { opacity: 0.4; }
+.cell .empty { padding-left: 6px; color: var(--rime); }
+.trophy { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: clamp(56px, 10vw, 120px); }
+.trophy img { width: 100%; aspect-ratio: 1; object-fit: contain; mix-blend-mode: screen; }
+.trophy b { font: 700 16px var(--display); text-transform: uppercase; color: var(--gold); }
+
+.award { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-start; padding: var(--t) var(--r) var(--b) var(--l); pointer-events: none; }
+.plate { display: flex; gap: 12px; align-items: center; max-width: min(46vw, 440px); padding: 10px 14px 14px; background: var(--panel); clip-path: var(--cut); box-shadow: inset 0 -4px 0 var(--bark); pointer-events: auto; }
+.plate h2 { font-size: 26px; color: var(--gold); }
+.plate .row { justify-content: flex-start; margin-top: 8px; }
+.plate .btn { min-width: 88px; padding-inline: 10px; }
+.plate figure { margin: 0; width: clamp(64px, 18vh, 96px); flex: none; text-align: center; font-size: 12px; }
+.plate figure .portrait { width: 100%; }
+
+.board table { width: min(100%, 720px); border-collapse: collapse; font-size: 14px; }
+.board th { font-size: 12px; color: var(--rime); font-weight: 500; }
+.board th, .board td { padding: 4px 8px; text-align: left; }
+.board tbody tr { background: var(--panel); border-bottom: 2px solid var(--night); }
+.board .empty { padding: 24px 0; }
+.sheet.confirm { z-index: 4; background: rgb(14 21 34 / 0.94); }
 
 /* Углы рамки на «против»: левый верхний и правый верхний. */
 .versus::before, .versus::after {
