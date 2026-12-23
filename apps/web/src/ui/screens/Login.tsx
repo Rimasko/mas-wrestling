@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ServerConfig } from '../../api.ts'
+import { NameField } from '../NameField.tsx'
 import { Screen } from './Screen.tsx'
 
 interface GoogleId {
@@ -30,9 +31,11 @@ function Google({ clientId, onCredential }: { clientId: string; onCredential: (c
 }
 
 /** Показываются только включённые на сервере способы входа. */
-export function Login({ config, notice, onGoogle, onDev, onPrivacy, onSkip }: {
+export function Login({ config, notice, name, setName, onGoogle, onDev, onPrivacy, onSkip }: {
   config: ServerConfig
   notice: string | null
+  name: string
+  setName: (name: string) => void
   onGoogle: (credential: string) => void
   onDev: () => void
   onPrivacy: () => void
@@ -42,6 +45,7 @@ export function Login({ config, notice, onGoogle, onDev, onPrivacy, onSkip }: {
   const go = (name: string) => () => location.assign(`api/auth/${name}/start?consent=1`)
   return (
     <Screen name="login" title="Сохранить результат в таблице?">
+      <NameField name={name} setName={setName} />
       <div className="row">
         {has('google') && <Google clientId={config.googleClientId!} onCredential={onGoogle} />}
         {has('yandex') && <button className="btn primary" onClick={go('yandex')}>Яндекс ID</button>}

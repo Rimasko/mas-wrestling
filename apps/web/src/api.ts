@@ -63,6 +63,7 @@ export const devLogin = (subject: string) => call<void>('POST', 'api/auth/dev', 
 export interface OpenRoom {
   room: string
   fighter: FighterId
+  name: string
   /** Сколько секунд ждёт соперника. */
   waiting: number
 }

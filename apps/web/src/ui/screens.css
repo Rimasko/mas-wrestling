@@ -203,8 +203,12 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .rooms ul, .rooms p { flex: 1 1 0; min-height: 110px; margin: 0; padding: 6px; overflow-y: auto; background: var(--panel); clip-path: var(--cut); list-style: none; font-size: 14px; }
 .rooms p { display: grid; place-items: center; color: var(--rime); text-wrap: balance; }
 .rooms li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; text-align: left; }
+.rooms li .btn { min-width: 76px; padding: 0 10px; }
 .rooms li span { color: var(--rime); } .rooms li b { display: block; color: var(--snow); }
 .create { align-items: center; }
+.name { width: 150px; }
+input.name { min-height: 48px; padding: 0 10px; border: 0; background: var(--panel); color: var(--snow); font: inherit; clip-path: var(--cut); user-select: text; -webkit-user-select: text; }
+b.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .invite { display: flex; gap: 8px; width: min(100%, 620px); }
 .invite input { flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; border: 0; background: var(--panel); color: var(--snow); font: inherit; clip-path: var(--cut); user-select: text; -webkit-user-select: text; }
 .online .picker .middle { min-width: 220px; }

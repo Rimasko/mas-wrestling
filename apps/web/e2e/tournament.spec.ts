@@ -22,6 +22,8 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error' && !leaving) errors.push(m.text()) })
   await page.addInitScript(() => localStorage.setItem('mas.help', 'seen'))
+  // Эти тесты — про игру без сервера, а на 8787 может работать чужой: например, от online.spec.ts.
+  await page.route('**/api/**', (r) => r.fulfill({ status: 204 }))
   await page.goto('/')
   await enter(page)
 })

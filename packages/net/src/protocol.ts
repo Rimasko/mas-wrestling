@@ -54,8 +54,8 @@ export interface PingMessage {
 export type PeerMessage = InMessage | HashMessage | NextMessage | ReadyMessage
 
 export type ServerMessage =
-  | { t: 'joined'; side: Side; secret: string; seed?: number; fighters?: [FighterId, FighterId] }
-  | { t: 'start'; side: Side; seed: number; fighters: [FighterId, FighterId] }
+  | { t: 'joined'; side: Side; secret: string; seed?: number; fighters?: [FighterId, FighterId]; names?: [string, string] }
+  | { t: 'start'; side: Side; seed: number; fighters: [FighterId, FighterId]; names?: [string, string] }
   | { t: 'peer'; online: boolean }
   | { t: 'error'; code: string }
 
@@ -68,6 +68,10 @@ const bits = (v: unknown) => int(v, 31) && (v & 24) !== 24
 const pair = (v: unknown, max: number): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every((n) => int(n, max))
 const fighters = (v: unknown): v is [FighterId, FighterId] =>
   Array.isArray(v) && v.length === 2 && v.every((id) => (FIGHTER_IDS as unknown[]).includes(id))
+
+/** Имена чистит сервер; без них или с мусором играть можно, поэтому сообщение не отбрасываем. */
+const names = (v: unknown): [string, string] | undefined =>
+  Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'string' && n.length <= 40) ? [v[0], v[1]] : undefined
 
 /** Всё, что пришло из сети, — чужие данные: пропускаем только точно известное, остальное `null`. */
 export function parseMessage(text: unknown): Incoming | null {
@@ -110,11 +114,12 @@ export function parseMessage(text: unknown): Incoming | null {
       if (int(m.seed) && fighters(m.fighters)) {
         out.seed = m.seed
         out.fighters = m.fighters
+        out.names = names(m.names)
       }
       return out
     }
     case 'start':
-      return side(m.side) && int(m.seed) && fighters(m.fighters) ? { t: 'start', side: m.side, seed: m.seed, fighters: m.fighters } : null
+      return side(m.side) && int(m.seed) && fighters(m.fighters) ? { t: 'start', side: m.side, seed: m.seed, fighters: m.fighters, names: names(m.names) } : null
     case 'peer':
       return typeof m.online === 'boolean' ? { t: 'peer', online: m.online } : null
     case 'error':

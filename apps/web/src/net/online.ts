@@ -50,6 +50,8 @@ export interface OnlineState {
   stage: 'connecting' | 'alone' | 'lobby' | 'fight'
   /** [мой, друга]; пока друг не пришёл, его боец неизвестен. */
   fighters: [FighterId, FighterId | null]
+  /** Как назвался соперник; может быть пустым. */
+  peerName: string
   ready: boolean
   peerReady: boolean
   peerOnline: boolean
@@ -70,6 +72,7 @@ export interface OnlineState {
 export interface OnlineRoomOptions {
   room: string
   fighter: FighterId
+  name?: string
   version: string
   connect: Connect
   /** `sessionStorage`: своё место у каждой вкладки. */
@@ -85,8 +88,8 @@ export function tabStorage(): Storage | null {
 }
 
 /** Комната в настоящем браузере. */
-export const connectRoom = (game: Game, room: string, fighter: FighterId): OnlineRoom => new OnlineRoom({
-  room, fighter, version: __MAS_VERSION__, connect: webSocketConnect(wsUrl(location.href)), storage: tabStorage(),
+export const connectRoom = (game: Game, room: string, fighter: FighterId, name?: string): OnlineRoom => new OnlineRoom({
+  room, fighter, name, version: __MAS_VERSION__, connect: webSocketConnect(wsUrl(location.href)), storage: tabStorage(),
   onFight: (remote) => game.watch(remote),
 })
 
@@ -108,11 +111,11 @@ export class OnlineRoom {
     this.saved = savedRoom(o.room, o.storage)
     const fighter = this.saved?.fighter ?? o.fighter
     this.state = {
-      stage: 'connecting', fighters: [fighter, null], ready: false, peerReady: false, peerOnline: false,
+      stage: 'connecting', fighters: [fighter, null], peerName: '', ready: false, peerReady: false, peerOnline: false,
       quality: 'unknown', waiting: false, wantsNext: false, gone: false, lost: false, desync: false, error: null,
     }
     this.client = createRoomClient({
-      connect: o.connect, room: o.room, version: o.version, fighter, secret: this.saved?.secret, now: o.now,
+      connect: o.connect, room: o.room, version: o.version, fighter, name: o.name, secret: this.saved?.secret, now: o.now,
       onEvent: (e) => this.onEvent(e),
     })
     this.timer = setInterval(() => this.pulse(), PULSE)
@@ -178,7 +181,7 @@ export class OnlineRoom {
       if (this.state.stage === 'connecting') this.set({ stage: 'alone' })
     } else if (e.type === 'start') {
       this.started = e
-      this.set({ stage: 'lobby', peerOnline: true, fighters: [e.fighters[e.side], e.fighters[e.side === 0 ? 1 : 0]] })
+      this.set({ stage: 'lobby', peerOnline: true, peerName: e.names?.[e.side === 0 ? 1 : 0] ?? '', fighters: [e.fighters[e.side], e.fighters[e.side === 0 ? 1 : 0]] })
       // Вернулись посреди поединка: соперник уже играет и ждать готовности не будет.
       if (this.saved?.started) this.begin()
     } else if (e.type === 'peer') {

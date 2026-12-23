@@ -60,6 +60,7 @@ type room struct {
 type player struct {
 	secret  string
 	fighter string
+	name    string      // может быть пустым: имя не проверяется и не обязательно
 	client  *client     // nil — не на связи
 	timer   *time.Timer // ждём возврата
 }
@@ -105,6 +106,7 @@ func (h *Hub) Create(addr string, public bool) (string, error) {
 type Open struct {
 	Room    string `json:"room"`
 	Fighter string `json:"fighter"`
+	Name    string `json:"name"`
 	Waiting int    `json:"waiting"` // секунд с создания
 }
 
@@ -121,7 +123,7 @@ func (h *Hub) List(version string) []Open {
 		}
 		for _, p := range r.players {
 			if p != nil && p.client != nil {
-				out = append(out, Open{Room: r.code, Fighter: p.fighter, Waiting: int(time.Since(r.created).Seconds())})
+				out = append(out, Open{Room: r.code, Fighter: p.fighter, Name: p.name, Waiting: int(time.Since(r.created).Seconds())})
 				break
 			}
 		}
@@ -187,6 +189,7 @@ type joinRequest struct {
 	Version string `json:"version"`
 	Fighter string `json:"fighter"`
 	Secret  string `json:"secret"`
+	Name    string `json:"name"`
 }
 
 // message — всё, что сервер говорит от себя.
@@ -196,6 +199,7 @@ type message struct {
 	Secret   string   `json:"secret,omitempty"`
 	Seed     *uint32  `json:"seed,omitempty"`
 	Fighters []string `json:"fighters,omitempty"`
+	Names    []string `json:"names,omitempty"`
 	Online   *bool    `json:"online,omitempty"`
 	Code     string   `json:"code,omitempty"`
 }
@@ -236,7 +240,11 @@ func (h *Hub) join(c *client, q joinRequest) (r *room, side int, code string) {
 		if other := r.players[1-side]; other != nil && game.Fighters[other.fighter] != game.Fighters[q.Fighter] {
 			return nil, 0, "fighter"
 		}
-		r.players[side] = &player{secret: token(), fighter: q.Fighter}
+		name, ok := game.CleanName(q.Name)
+		if !ok {
+			name = ""
+		}
+		r.players[side] = &player{secret: token(), fighter: q.Fighter, name: name}
 		r.version = q.Version
 	}
 	p, other := r.players[side], r.players[1-side]
@@ -254,7 +262,7 @@ func (h *Hub) join(c *client, q joinRequest) (r *room, side int, code string) {
 	joined := message{T: "joined", Side: &side, Secret: p.secret}
 	if back && r.started {
 		// Перезагрузившему страницу нужно всё, что было в start.
-		joined.Seed, joined.Fighters = &r.seed, r.fighters()
+		joined.Seed, joined.Fighters, joined.Names = &r.seed, r.fighters(), r.names()
 	}
 	c.send(joined)
 	switch {
@@ -270,13 +278,15 @@ func (h *Hub) join(c *client, q joinRequest) (r *room, side int, code string) {
 		r.seed = binary.BigEndian.Uint32(b[:])
 		for i, pl := range r.players {
 			s := i
-			pl.client.send(message{T: "start", Side: &s, Seed: &r.seed, Fighters: r.fighters()})
+			pl.client.send(message{T: "start", Side: &s, Seed: &r.seed, Fighters: r.fighters(), Names: r.names()})
 		}
 	}
 	return r, side, ""
 }
 
 func (r *room) fighters() []string { return []string{r.players[0].fighter, r.players[1].fighter} }
+
+func (r *room) names() []string { return []string{r.players[0].name, r.players[1].name} }
 
 // relay пересылает сообщение другому игроку как есть.
 func (h *Hub) relay(r *room, side int, raw []byte) {

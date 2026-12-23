@@ -71,7 +71,7 @@ func (p *peer) msg() message {
 
 func (p *peer) join(room, version, fighter, secret string) message {
 	p.t.Helper()
-	raw, _ := json.Marshal(joinRequest{"join", room, version, fighter, secret})
+	raw, _ := json.Marshal(joinRequest{T: "join", Room: room, Version: version, Fighter: fighter, Secret: secret, Name: " Эрэл "})
 	p.send(string(raw))
 	return p.msg()
 }
@@ -90,7 +90,8 @@ func pair(t *testing.T, h *Hub, url string) (string, *peer, *peer, message) {
 	}
 	sa, sb := a.msg(), b.msg()
 	if sa.T != "start" || sb.T != "start" || *sa.Side != 0 || *sb.Side != 1 || *sa.Seed != *sb.Seed ||
-		strings.Join(sa.Fighters, ",") != "ayaal,dyuluur" || strings.Join(sb.Fighters, ",") != "ayaal,dyuluur" {
+		strings.Join(sa.Fighters, ",") != "ayaal,dyuluur" || strings.Join(sb.Fighters, ",") != "ayaal,dyuluur" ||
+		strings.Join(sb.Names, ",") != "Эрэл,Эрэл" {
 		t.Fatalf("%+v %+v", sa, sb)
 	}
 	return room, a, b, jb
@@ -261,7 +262,7 @@ func TestList(t *testing.T) {
 	host := dial(t, url)
 	host.join(open, "v1", "ayaal", "")
 	dial(t, url).join(closed, "v1", "ayaal", "")
-	if l := h.List("v1"); len(l) != 1 || l[0].Room != open || l[0].Fighter != "ayaal" {
+	if l := h.List("v1"); len(l) != 1 || l[0].Room != open || l[0].Fighter != "ayaal" || l[0].Name != "Эрэл" {
 		t.Fatalf("%+v", l)
 	}
 	if l := h.List("v2"); len(l) != 0 {

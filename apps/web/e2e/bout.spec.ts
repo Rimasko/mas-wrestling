@@ -30,6 +30,8 @@ test.beforeEach(async ({ page }, info) => {
   page.on('console', (m) => { if (m.type() === 'error' && !leaving) errors.push(m.text()) })
   // Справка перед первым боем мешала бы каждому тесту; у неё свой.
   if (!info.title.startsWith('справка')) await page.addInitScript(() => localStorage.setItem('mas.help', 'seen'))
+  // Эти тесты — про игру без сервера, а на 8787 может работать чужой: например, от online.spec.ts.
+  await page.route('**/api/**', (r) => r.fulfill({ status: 204 }))
   await page.goto('/')
   await enter(page)
 })

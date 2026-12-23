@@ -7,6 +7,7 @@ import type { OpenRoom } from '../../api.ts'
 import type { Invite, OnlineState } from '../../net/online.ts'
 import { FighterInfo } from '../FighterCard.tsx'
 import { FighterGrid } from '../FighterGrid.tsx'
+import { NameField } from '../NameField.tsx'
 import { access } from '../roster.ts'
 import { Screen } from './Screen.tsx'
 
@@ -53,7 +54,7 @@ function useOpenRooms(on: boolean): OpenRoom[] | null {
 const waitText = (seconds: number) => (seconds < 60 ? 'только что' : `ждёт ${Math.floor(seconds / 60)} мин`)
 
 /** Перед комнатой: выбрать, кем играть, и создать комнату или войти в открытую. По приглашению — только бойцы его группы. */
-export function OnlineSelect({ invite, preferred, unlocked, beaten, error, busy, open, setOpen, onStart, onBack }: {
+export function OnlineSelect({ invite, preferred, unlocked, beaten, error, busy, open, setOpen, name, setName, onStart, onBack }: {
   invite: Invite | null
   preferred: FighterId
   unlocked: readonly FighterId[]
@@ -64,6 +65,9 @@ export function OnlineSelect({ invite, preferred, unlocked, beaten, error, busy,
   /** Новая комната видна всем. */
   open: boolean
   setOpen: (open: boolean) => void
+  name: string
+  /** Нет у вошедшего: его имя меняется в настройках. */
+  setName?: (name: string) => void
   /** С комнатой из списка или без неё — в приглашённую либо новую. */
   onStart: (fighter: FighterId, target?: Invite) => void
   onBack: () => void
@@ -85,8 +89,8 @@ export function OnlineSelect({ invite, preferred, unlocked, beaten, error, busy,
               <ul>
                 {fitting.map((r) => (
                   <li key={r.room}>
-                    <span><b>{FIGHTERS[r.fighter].name}</b> {waitText(r.waiting)}</span>
-                    <button className="btn" disabled={busy} aria-label={`Играть: ${FIGHTERS[r.fighter].name}`} onClick={() => onStart(chosen, { room: r.room, division })}>Играть</button>
+                    <span><b>{r.name || FIGHTERS[r.fighter].name}</b> {r.name && `${FIGHTERS[r.fighter].name}, `}{waitText(r.waiting)}</span>
+                    <button className="btn" disabled={busy} aria-label={`Играть: ${r.name || FIGHTERS[r.fighter].name}`} onClick={() => onStart(chosen, { room: r.room, division })}>Играть</button>
                   </li>
                 ))}
               </ul>
@@ -96,6 +100,7 @@ export function OnlineSelect({ invite, preferred, unlocked, beaten, error, busy,
       </div>
       {error && <p className="lead" role="alert">{errorText(error)}</p>}
       <div className="row create">
+        {setName ? <NameField name={name} setName={setName} /> : <b className="name">{name}</b>}
         {!invite && (
           <div className="segmented" role="group" aria-label="Кто может войти">
             <button aria-pressed={!open} onClick={() => setOpen(false)}>По ссылке</button>
@@ -154,7 +159,7 @@ export function OnlineRoomScreen({ link, state, open, onReady, onLeave }: {
           <button className="btn" onClick={onLeave}>Выйти</button>
         </div>
         <section className="card opp" aria-label="Соперник">
-          <small className="role">Соперник</small>
+          <small className="role">{state.peerName || 'Соперник'}</small>
           {friend ? <FighterInfo id={friend} /> : <p className="lead">ждём…</p>}
           {friend && <b className="state">{!state.peerOnline ? 'не на связи' : state.peerReady ? 'Готов' : 'выбирает'}</b>}
         </section>

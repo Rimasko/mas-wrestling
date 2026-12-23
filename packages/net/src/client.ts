@@ -48,7 +48,7 @@ const GIVE_UP = 15_000
 
 export type ClientEvent =
   | { type: 'joined'; side: Side; secret: string }
-  | { type: 'start'; side: Side; seed: number; fighters: [FighterId, FighterId] }
+  | { type: 'start'; side: Side; seed: number; fighters: [FighterId, FighterId]; names?: [string, string] }
   | { type: 'peer'; online: boolean }
   | { type: 'message'; message: PeerMessage }
   | { type: 'status'; status: Status }
@@ -61,6 +61,8 @@ export interface RoomClientOptions {
   /** Версия сборки: разные числа боя разведут устройства. */
   version: string
   fighter: FighterId
+  /** Имя, которое увидит соперник. */
+  name?: string
   /** Сохранённый `secret`, чтобы вернуться на своё место. */
   secret?: string
   onEvent(event: ClientEvent): void
@@ -95,7 +97,7 @@ export function createRoomClient(o: RoomClientOptions) {
     const alive = () => id === generation
     transport = o.connect({
       open: () => {
-        if (alive()) send({ t: 'join', room: o.room, version: o.version, fighter: o.fighter, secret })
+        if (alive()) send({ t: 'join', room: o.room, version: o.version, fighter: o.fighter, secret, name: o.name })
       },
       message: (text) => {
         if (alive()) receive(text)
@@ -129,12 +131,12 @@ export function createRoomClient(o: RoomClientOptions) {
     setStatus('reconnecting')
   }
 
-  function start(side: Side, seed: number, fighters: [FighterId, FighterId]): void {
+  function start(side: Side, seed: number, fighters: [FighterId, FighterId], names?: [string, string]): void {
     if (started) return
     started = true
     peerOnline = true
     lastPeer = now()
-    o.onEvent({ type: 'start', side, seed, fighters })
+    o.onEvent({ type: 'start', side, seed, fighters, names })
   }
 
   function receive(text: string): void {
@@ -147,10 +149,10 @@ export function createRoomClient(o: RoomClientOptions) {
         setStatus('open')
         o.onEvent({ type: 'joined', side: m.side, secret })
         // После перезагрузки страницы второго start не будет.
-        if (m.seed !== undefined && m.fighters) start(m.side, m.seed, m.fighters)
+        if (m.seed !== undefined && m.fighters) start(m.side, m.seed, m.fighters, m.names)
         return
       case 'start':
-        return start(m.side, m.seed, m.fighters)
+        return start(m.side, m.seed, m.fighters, m.names)
       case 'peer':
         peerOnline = m.online
         lastPeer = now()

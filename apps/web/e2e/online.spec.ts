@@ -201,7 +201,9 @@ test.describe('с сервером', () => {
   test('открытая комната видна в списке, закрытая — нет, занятая пропадает', async ({ browser }) => {
     test.setTimeout(150_000)
     const [host, guest] = await Promise.all([player(browser, '/'), player(browser, '/')])
+    const asked = guest.waitForRequest(/api\/rooms\?version=/)
     await button(guest, 'Вдвоём по сети').click()
+    const list = await asked
     await expect(guest.getByText('Пока никого.')).toBeVisible()
     await button(host, 'Вдвоём по сети').click()
     await button(host, 'Создать комнату').click()
@@ -210,15 +212,17 @@ test.describe('с сервером', () => {
     await expect(guest.getByText('Пока никого.')).toBeVisible()
 
     await button(host, 'Выйти').click()
+    await host.getByLabel('Твоё имя').fill('Кюн')
     await button(host, 'Открытая').click()
     await button(host, 'Создать комнату').click()
     await expect(host.getByText('Комната в общем списке.')).toBeVisible()
-    await button(guest, 'Играть: Айаал').click()
-    await begin(host, guest)
-
-    const third = await player(browser, '/')
-    await button(third, 'Вдвоём по сети').click()
-    await expect(third.getByText('Пока никого.')).toBeVisible()
+    await guest.getByLabel('Твоё имя').fill('Эрэл')
+    await button(guest, 'Играть: Кюн').click()
+    await expect(host.getByText('Эрэл')).toBeVisible()
+    await expect(guest.getByText('Кюн')).toBeVisible()
+    // Третье окно с программной 3D грузилось бы минуту, поэтому список спрашиваем у сервера.
+    const { rooms } = await (await guest.request.get(list.url())).json()
+    expect(rooms).toEqual([])
   })
 
   test('с задержкой 120 мс в одну сторону итог у обоих тот же', async ({ browser }) => {
@@ -305,12 +309,14 @@ test.describe('с сервером', () => {
       }))
     }, id))
     await button(page, 'Вход').click()
+    await page.getByLabel('Твоё имя').fill('Айта')
     await button(page, 'Вход для разработки').click()
     await expect(button(page, 'Вход')).toBeHidden()
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mas.progress.v1')!).owner)).not.toBeNull()
 
     await button(page, 'Настройки').click()
     const name = page.getByLabel('Имя в таблице')
+    await expect(name).toHaveValue('Айта')
     await name.fill('Эрэл')
     await button(page, 'Сохранить').click()
     await expect(page.getByText('Имя сохранено.')).toBeVisible()

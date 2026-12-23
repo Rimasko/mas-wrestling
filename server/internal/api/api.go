@@ -16,8 +16,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"golang.org/x/time/rate"
 
@@ -290,14 +288,6 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Только видимые знаки: управляющие и невидимые ломают таблицу.
-func cleanNickname(name string) (string, bool) {
-	name = strings.TrimSpace(name)
-	n := utf8.RuneCountInString(name)
-	bad := strings.ContainsFunc(name, func(r rune) bool { return r == utf8.RuneError || !unicode.IsPrint(r) })
-	return name, n >= 2 && n <= 20 && !bad
-}
-
 func (s *Server) rename(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.user(w, r)
 	if !ok {
@@ -309,7 +299,7 @@ func (s *Server) rename(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &q) {
 		return
 	}
-	name, ok := cleanNickname(q.Nickname)
+	name, ok := game.CleanName(q.Nickname)
 	if !ok {
 		fail(w, http.StatusBadRequest, "nickname")
 		return

@@ -16,7 +16,7 @@ import type { Quality } from '../scene/view.ts'
 import { Hud } from './Hud.tsx'
 import { NetStatus } from './NetStatus.tsx'
 import { Pad } from './Pad.tsx'
-import { helpSeen, save, savedArena, savedLevel, savedOpen, savedPair, savedQuality, savedSound } from './prefs.ts'
+import { helpSeen, save, savedArena, savedLevel, savedName, savedOpen, savedPair, savedQuality, savedSound } from './prefs.ts'
 import { access } from './roster.ts'
 import { AccountBox } from './screens/AccountBox.tsx'
 import { Award } from './screens/Award.tsx'
@@ -87,6 +87,7 @@ export function App({ game, career, account, resumed }: {
   const [invite, setInvite] = useState<Invite | null>(() => parseRoomHash(location.hash))
   const [room, setRoom] = useState(resumed)
   const online = useSyncExternalStore(room?.subscribe ?? NO_ROOM, () => room?.getSnapshot() ?? null)
+  const [name, setName] = useState(savedName)
   const [openRoom, setOpenRoom] = useState(savedOpen)
   /** Код своей открытой комнаты. */
   const [hosted, setHosted] = useState<string | null>(null)
@@ -110,6 +111,8 @@ export function App({ game, career, account, resumed }: {
   useEffect(() => { if (!paused) setPauseSettings(false) }, [paused])
   // Перенос прогресса: после входа, при запуске и после каждого законченного турнира.
   useEffect(() => { if (me) void account.sync() }, [me?.id, progress.finished.length])
+  // Новому аккаунту сервер даёт имя «Игрок 1234»: заменяем тем, как игрок уже назвался.
+  useEffect(() => { if (me && name.trim() && /^Игрок \d{4}$/.test(me.nickname)) void account.rename(name) }, [me?.id])
   const canLogin = Boolean(config?.providers.length)
   // Есть ли что сохранить: законченный турнир или побеждённый боец, которого откроет вход.
   const waiting = beaten.some((id) => !unlocked.includes(id))
@@ -124,7 +127,7 @@ export function App({ game, career, account, resumed }: {
   const joinRoom = (target: Invite, fighter: FighterId) => {
     history.replaceState(null, '', roomHash(target))
     setInvite(target)
-    setRoom(connectRoom(game, target.room, fighter))
+    setRoom(connectRoom(game, target.room, fighter, me?.nickname ?? name))
   }
   const enterRoom = async (fighter: FighterId, target = invite) => {
     setRoomError(null)
@@ -139,6 +142,7 @@ export function App({ game, career, account, resumed }: {
     }
     setEntering(false)
   }
+  const chooseName = (value: string) => { setName(value); save('name', value) }
   const chooseOpen = (open: boolean) => { setOpenRoom(open); save('room', open ? 'open' : 'link') }
   /** Из комнаты или сетевого боя в меню или к списку комнат. */
   const leaveRoom = (to: Page = 'menu') => {
@@ -390,13 +394,13 @@ export function App({ game, career, account, resumed }: {
       ) : (
         <OnlineSelect
           key={invite?.room ?? ''} invite={invite} preferred={pair[0]} unlocked={unlocked} beaten={beaten} error={roomError} busy={entering}
-          open={openRoom} setOpen={chooseOpen}
+          open={openRoom} setOpen={chooseOpen} name={me?.nickname ?? name} setName={me ? undefined : chooseName}
           onStart={(fighter, target) => void enterRoom(fighter, target)} onBack={() => leaveRoom()}
         />
       ))}
       {inMenu && !intro && page === 'login' && config && (
         <Login
-          config={config} notice={accountNotice}
+          config={config} notice={accountNotice} name={name} setName={chooseName}
           onGoogle={(c) => void account.googleLogin(c).then(() => setPage(back))}
           onDev={() => void account.devLogin().then(() => setPage(back))}
           onPrivacy={() => setPage('privacy')}
