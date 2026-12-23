@@ -10,7 +10,26 @@ export interface Intent {
   step: Dir
 }
 
+/** Множители бойца: 1 — как у всех, больше всегда лучше. */
+export interface FighterStats {
+  /** Сила тяги. */
+  pull: number
+  /** Урон рывка. */
+  jerk: number
+  /** Делит урон по хвату. */
+  grip: number
+  /** Делит потери баланса. */
+  balance: number
+  /** Делит расход сил. */
+  stamina: number
+  /** Скорость отдыха. */
+  recovery: number
+  /** Скорость шага. */
+  step: number
+}
+
 export interface Fighter {
+  stats: FighterStats
   /** Метры вдоль доски, ось общая для обоих бойцов. */
   x: number
   /** Смещение за последний тик. */
@@ -65,5 +84,6 @@ export interface BoutState {
   prevPull: [boolean, boolean]
   winner: Side | null
   reason: EndReason | null
-  rng: () => number
+  /** Состояние генератора: числом, чтобы бой можно было скопировать и сравнить. */
+  rng: number
 }

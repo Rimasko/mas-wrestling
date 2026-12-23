@@ -1,13 +1,17 @@
 import {
   BOARD_HALF, EXHAUSTED_STEP_MULT, LEAD_MIN, RUN_STEP_TIME, RUN_TAP_WINDOW, STEP_LEN, STEP_TIME,
 } from './tuning.ts'
-import type { Dir, Fighter, Side } from './types.ts'
+import type { Dir, Fighter, FighterStats, Side } from './types.ts'
+
+export const BASE_STATS: Readonly<FighterStats> = {
+  pull: 1, jerk: 1, grip: 1, balance: 1, stamina: 1, recovery: 1, step: 1,
+}
 
 const EPS = 1e-9
 
-export function newFighter(): Fighter {
+export function newFighter(stats: Readonly<FighterStats> = BASE_STATS): Fighter {
   return {
-    x: 0, dx: 0, stepDir: 0, stepLeft: 0, stepDur: STEP_TIME, stepRun: false, lastStepDir: 0,
+    stats: { ...stats }, x: 0, dx: 0, stepDir: 0, stepLeft: 0, stepDur: STEP_TIME / stats.step, stepRun: false, lastStepDir: 0,
     queued: 0, queuedRun: false, lastTapDir: 0, sinceTap: 99,
     grip: 100, balance: 100, stamina: 100, staminaMax: 100,
     exhausted: false, jerkCooldown: 0, jerkWant: 0, pulling: false, bracing: false,
@@ -33,7 +37,7 @@ export function updateFeet(f: Fighter, step: Dir, dt: number): FeetResult {
     f.lastStepDir = f.stepDir
     f.stepDir = dir
     f.stepRun = run
-    f.stepDur = (run ? RUN_STEP_TIME : STEP_TIME) * (f.exhausted ? EXHAUSTED_STEP_MULT : 1)
+    f.stepDur = ((run ? RUN_STEP_TIME : STEP_TIME) / f.stats.step) * (f.exhausted ? EXHAUSTED_STEP_MULT : 1)
     f.stepLeft = f.stepDur
     result.started = true
   }

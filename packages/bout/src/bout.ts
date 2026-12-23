@@ -1,23 +1,33 @@
 import { newFighter, updateFeet, updateLead } from './footwork.ts'
-import { applyCut, applyJerk, canJerk, pullForce, rampAt, spend, updateVitals } from './forces.ts'
-import { createRng } from './rng.ts'
+import { applyCut, applyJerk, canJerk, loseBalance, pullForce, rampAt, spend, updateVitals } from './forces.ts'
+import { rngNext, rngValue } from './rng.ts'
 import * as T from './tuning.ts'
-import type { BoutEvent, BoutState, EndReason, Intent, Side } from './types.ts'
+import type { BoutEvent, BoutState, EndReason, FighterStats, Intent, Side } from './types.ts'
 
 const SIDES: readonly Side[] = [0, 1]
 const other = (side: Side): Side => (side === 0 ? 1 : 0)
 
-export function createBout(seed: number, warnings: [number, number] = [0, 0]): BoutState {
-  const rng = createRng(seed)
-  return {
-    phase: 'ready', t: 0, goAt: goDelay(rng), lockUntil: 0, mas: 0,
-    fighters: [newFighter(), newFighter()], lead: null,
+/** `stats` — характеристики бойцов по сторонам; без них оба обычные. */
+export function createBout(
+  seed: number,
+  warnings: [number, number] = [0, 0],
+  stats?: [Readonly<FighterStats>, Readonly<FighterStats>],
+): BoutState {
+  const s: BoutState = {
+    phase: 'ready', t: 0, goAt: 0, lockUntil: 0, mas: 0,
+    fighters: [newFighter(stats?.[0]), newFighter(stats?.[1])], lead: null,
     warnings: [...warnings], reacted: [false, false], prevPull: [true, true],
-    winner: null, reason: null, rng,
+    winner: null, reason: null, rng: seed >>> 0,
   }
+  s.goAt = goDelay(s)
+  return s
 }
 
-const goDelay = (rng: () => number) => T.GO_MIN + rng() * (T.GO_MAX - T.GO_MIN)
+/** Задержка до «Чэ!»; продвигает генератор боя. */
+function goDelay(s: BoutState): number {
+  s.rng = rngNext(s.rng)
+  return T.GO_MIN + rngValue(s.rng) * (T.GO_MAX - T.GO_MIN)
+}
 
 /** Один тик, всегда 1/60 с. */
 export function tickBout(s: BoutState, intents: [Intent, Intent]): BoutEvent[] {
@@ -50,7 +60,7 @@ function tickReady(s: BoutState, intents: [Intent, Intent], events: BoutEvent[])
       return
     }
     s.lockUntil = s.t + T.FALSE_START_LOCK
-    s.goAt = s.t + goDelay(s.rng)
+    s.goAt = s.t + goDelay(s)
     return
   }
   if (s.t >= s.goAt) {
@@ -85,7 +95,7 @@ function tickLive(s: BoutState, intents: [Intent, Intent], pressed: boolean[], e
     const f = fighters[i]
     const { started, hitEdge } = updateFeet(f, intents[i].step, T.DT)
     if (hitEdge) {
-      f.balance = Math.max(0, f.balance - T.EDGE_DAMAGE)
+      loseBalance(f, T.EDGE_DAMAGE)
       events.push({ type: 'edge', side: i })
     }
     if (started) {

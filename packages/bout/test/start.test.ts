@@ -6,8 +6,7 @@ it('одинаковый seed — одинаковый бой', () => {
   const run = (seed: number) => {
     const s = createBout(seed)
     const events = ticks(s, 600, act({ pull: true }), idle)
-    const { rng: _rng, ...rest } = s
-    return { rest, events }
+    return { s, events }
   }
   expect(run(7)).toEqual(run(7))
   expect(createBout(7).goAt).not.toBe(createBout(8).goAt)

@@ -11,7 +11,7 @@ export function pullForce(f: Fighter, isLead: boolean, offset: number): number {
   if (isLead) force *= 1 + T.FORCE_LEAD_PER_M * offset
   force *= T.FORCE_TIRED_FLOOR + (1 - T.FORCE_TIRED_FLOOR) * (f.stamina / 100)
   if (f.exhausted) force *= T.FORCE_EXHAUSTED_MULT
-  return force
+  return force * f.stats.pull
 }
 
 export const canJerk = (f: Fighter) => f.jerkCooldown <= 0 && !f.exhausted && f.stamina >= T.COST_JERK
@@ -19,10 +19,10 @@ export const canJerk = (f: Fighter) => f.jerkCooldown <= 0 && !f.exhausted && f.
 /** Урон хвату; 0, если рывок сейчас недоступен. */
 export function applyJerk(from: Fighter, to: Fighter, ramp = 1): number {
   if (!canJerk(from)) return 0
-  let damage = T.JERK_DAMAGE * ramp
+  let damage = (T.JERK_DAMAGE * ramp * from.stats.jerk) / to.stats.grip
   if (to.bracing) {
     damage *= T.JERK_VS_BRACE
-    from.balance = clamp(from.balance - T.JERK_WHIFF)
+    loseBalance(from, T.JERK_WHIFF)
   } else if (isStepping(to)) damage *= T.JERK_VS_STEP
   if (to.exhausted) damage *= T.JERK_VS_EXHAUSTED
   from.jerkCooldown = T.JERK_COOLDOWN
@@ -34,12 +34,16 @@ export function applyJerk(from: Fighter, to: Fighter, ramp = 1): number {
 /** Ведущий резко сменил направление: сбивает того, кто ещё шагает в прежнюю сторону. */
 export function applyCut(chaser: Fighter, newDir: Dir): boolean {
   if (!isStepping(chaser) || chaser.stepDir !== -newDir) return false
-  chaser.balance = clamp(chaser.balance - T.CUT_DAMAGE)
+  loseBalance(chaser, T.CUT_DAMAGE)
   return true
 }
 
 export function spend(f: Fighter, amount: number): void {
-  f.stamina = clamp(f.stamina - amount, f.staminaMax)
+  f.stamina = clamp(f.stamina - amount / f.stats.stamina, f.staminaMax)
+}
+
+export function loseBalance(f: Fighter, amount: number): void {
+  f.balance = clamp(f.balance - amount / f.stats.balance)
 }
 
 export interface VitalsContext {
@@ -57,7 +61,7 @@ export function updateVitals(f: Fighter, ctx: VitalsContext, dt: number): void {
 
   let balance = 0
   if (ctx.oppHasLead) {
-    balance -= T.BALANCE_DRAIN_PER_M * ctx.offset * (ctx.oppPulling ? T.BALANCE_PULL_MULT : 1) * (ctx.ramp ?? 1)
+    balance -= (T.BALANCE_DRAIN_PER_M * ctx.offset * (ctx.oppPulling ? T.BALANCE_PULL_MULT : 1) * (ctx.ramp ?? 1)) / f.stats.balance
   } else if (ctx.offset < T.LEAD_MIN) {
     balance += T.BALANCE_REGEN
   }
@@ -66,14 +70,16 @@ export function updateVitals(f: Fighter, ctx: VitalsContext, dt: number): void {
   if (f.balance > 0) f.balance = clamp(f.balance + balance * dt)
 
   f.staminaMax = Math.max(T.STAMINA_MAX_FLOOR, f.staminaMax - T.STAMINA_MAX_DECAY * dt)
-  const stamina = f.pulling ? -T.COST_PULL : f.bracing ? T.STAMINA_BRACE : isStepping(f) ? 0 : T.STAMINA_IDLE
+  const stamina = f.pulling
+    ? -T.COST_PULL / f.stats.stamina
+    : (f.bracing ? T.STAMINA_BRACE : isStepping(f) ? 0 : T.STAMINA_IDLE) * f.stats.recovery
   const wasEmpty = f.stamina <= 0
   f.stamina = clamp(f.stamina + stamina * dt, f.staminaMax)
   if (wasEmpty || f.stamina <= 0) f.exhausted = true
   else if (f.stamina >= T.EXHAUSTED_UNTIL) f.exhausted = false
 
   if (f.grip > 0) {
-    const grip = !f.pulling ? T.GRIP_REGEN : ctx.oppPulling ? -T.GRIP_TENSION : 0
+    const grip = !f.pulling ? T.GRIP_REGEN : ctx.oppPulling ? -T.GRIP_TENSION / f.stats.grip : 0
     f.grip = clamp(f.grip + grip * dt)
   }
 }
