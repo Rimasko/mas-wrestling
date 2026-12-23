@@ -32,6 +32,10 @@ export function soundUrls(found: Record<string, string>): SoundFiles {
 
 const FILES = soundUrls(import.meta.glob<string>('../assets/sound/*.mp3', { eager: true, query: '?url', import: 'default' }))
 
+/** Файлы сведены к одной громкости; тут — кто в бою главный. Не указан — 1. */
+const LEVEL: Partial<Record<SoundId, number>> = {
+  step: 0.45, board_creak: 0.5, breath_tired: 0.45, ui_tap: 0.35, cheer_pro: 0.7, cheer_gym: 0.7, cheer_ysyakh: 0.7,
+}
 /** Одинаковых звуков разом, дальше вытесняется самый старый. */
 const VOICES = 3
 const LOOP_FADE = 1.5
@@ -176,7 +180,7 @@ export function createMixer(enabled: boolean, files: SoundFiles = FILES, random:
       const volume = ctx.createGain()
       source.buffer = buffer
       source.playbackRate.value = rate
-      volume.gain.value = gain
+      volume.gain.value = gain * (LEVEL[id] ?? 1)
       source.connect(volume)
       if (pan && ctx.createStereoPanner) {
         const panner = ctx.createStereoPanner()
