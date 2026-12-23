@@ -13,8 +13,10 @@
       "Y8ocDoSuGayVJQ0zG3oe",
       "sToNI5mTzjGel3uLlknb"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "board_creak": {
     "prompt": "One short creak of a thick dry wooden plank bending under a heavy weight, low tight wood stress, close-mic, dry, no footsteps",
@@ -31,8 +33,13 @@
       "rplhO02yFmKlsegUezDL",
       "Nb3J7e53PQ74XSpZTBFT"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "step": {
     "prompt": "A single socked foot stamping firmly once on a thin vinyl mat laid over wood, short dull thud, close-mic, dry",
@@ -49,8 +56,11 @@
       "U6uWayxncIgtnITsQ2DG",
       "aAJYG259lWn9iQIVCN1Y"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      1,
+      2
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "jerk_hit": {
     "prompt": "One sudden hard tug on a wooden stick held tight in strong fists, sharp woody knock with a snap of cotton cloth, close-mic, dry",
@@ -65,10 +75,42 @@
       "q5hKQ99NZ0nt84h2gbFC",
       "TlueTKbx6M3RaRIQ5T7M",
       "taxTym7jlKyqHoKJwjg7",
-      "ufI7PXvwZ8NmPvVMw6Tw"
+      "ufI7PXvwZ8NmPvVMw6Tw",
+      "qPneQxijGHp4dWr9a8yi",
+      "867V3KvfoMw4dpYI3APw",
+      "8zggl06gxJQFEti1t5Dz",
+      "TJh6ONIwUBXU7qVvACOI",
+      "pYqLUh7t1TKnavqD3uQA",
+      "zMnsolryicm8coeOHJc4",
+      "dTVYVqtpmri6Rnwok2em",
+      "5b1ZkA9CQFjyU3rn8MH0"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      5
+    ],
+    "why": "старые дубли 1–4 не подошли, новые ждут прослушивания",
+    "retakes": [
+      {
+        "takes": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "node": "kLJpvC8Jj0HiXav8NVc5",
+        "prompt": "One explosive yank: very fast short air whoosh slamming into a loud hard wooden thwack, punchy, aggressive, instant attack, close-mic, dry, no voices"
+      },
+      {
+        "takes": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "node": "nOFCqlAOMtlinKVTrzHV",
+        "prompt": "Single martial arts impact, loud tight body thump layered with a sharp crack of a thick wooden stick, strong low punch, instant attack, very short, dry, no voices"
+      }
+    ]
   },
   "jerk_heavy": {
     "prompt": "One heavy body jolt, deep low thump with a hard wooden crack, punchy, very short tail, close-mic",
@@ -85,8 +127,10 @@
       "p59tQ4N2zV2LC2YRslC3",
       "gimm19YpLqFkE7w9fb6h"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      3
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "jerk_block": {
     "prompt": "One dull blocked impact against a thick solid wooden board, tight muffled thud, no ring, no reverb",
@@ -103,8 +147,10 @@
       "jvfAQbcuepMJbiidPX2D",
       "bGBemVU2fN4r66PZFOB4"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "effort_hero": {
     "prompt": "A young man's single short sharp effort grunt, forceful exhale through clenched teeth, close-mic, dry, no words",
@@ -121,8 +167,11 @@
       "VMHDEG0WdtDGIjH5FxG5",
       "35k3M7pLSrU6zWvLoOVc"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      2,
+      3
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "effort_champion": {
     "prompt": "A very large heavy man's single deep effort grunt from the chest, short, powerful, low-pitched, close-mic, dry, no words",
@@ -139,8 +188,11 @@
       "1RSm4EMxcOJN0wicB89k",
       "CzdVxzqiAce6P0HmYzfn"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      1,
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "breath_tired": {
     "prompt": "An exhausted male athlete panting, two deep ragged breaths in and out, close-mic, dry, no words",
@@ -157,44 +209,10 @@
       "dIiryIM4yp4iFZzcPKpJ",
       "1lR4lxrvTe2Vm17w5cu8"
     ],
-    "picked": 1,
-    "why": ""
-  },
-  "grip_slip": {
-    "prompt": "Sweaty palms slipping once along a dry wooden stick, short rough friction squeak, close-mic, dry",
-    "params": {
-      "model_id": "eleven_text_to_sound_v3",
-      "duration_seconds": 0.6,
-      "prompt_influence": 0.5,
-      "loop": false
-    },
-    "node": "ihtYdJ7InEBWmHNyuLJ6",
-    "generations": [
-      "8LwA7bJzhgCRyjtkvbql",
-      "ApTuSujNs8LB6tGZ9jMC",
-      "HswmWXqtHXPfXCFTVvyV",
-      "gkmrmeSE9PgGMCcbZAei"
+    "picked": [
+      3
     ],
-    "picked": 1,
-    "why": ""
-  },
-  "edge": {
-    "prompt": "One hollow wooden knock of a foot bumping into a thick wooden block at the end of a plank, close-mic, dry",
-    "params": {
-      "model_id": "eleven_text_to_sound_v3",
-      "duration_seconds": 0.5,
-      "prompt_influence": 0.5,
-      "loop": false
-    },
-    "node": "WOc66gfzXO9TVherbxRZ",
-    "generations": [
-      "ntgUEVWqM7qIzjRs9ssz",
-      "RrO3FVQbFdnivTxRy8jD",
-      "rNvG0A4yUkwhuUQqtqVC",
-      "PG98GooG61bfyCxxUGMi"
-    ],
-    "picked": 1,
-    "why": ""
+    "why": "выбрал автор игры на слух"
   },
   "whistle": {
     "prompt": "One single short sharp blast of a referee pea whistle in a sports hall",
@@ -211,8 +229,10 @@
       "0cY3nPUDh0qZYNulnpmC",
       "hzT8l9vptVqSDyeLScJQ"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      2
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "fall": {
     "prompt": "One heavy adult body falling flat onto a thick padded wrestling mat, single deep soft thud, short",
@@ -229,8 +249,10 @@
       "ttjVkzFaYmXItzrgEa3T",
       "2ExMLw3sXSdF8IPVA4io"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      1
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "drag": {
     "prompt": "A heavy body scraping across a wooden plank and then landing with a soft heavy thud on a padded mat",
@@ -247,8 +269,10 @@
       "4u5UfcPwMzdfc0qPpJBm",
       "W1lblkR3GVgLs8LHGmh1"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "mas_torn": {
     "prompt": "A wooden stick yanked out of clenched fists, quick air whoosh ending in a dry wooden snap",
@@ -265,8 +289,10 @@
       "NKTL7M6nyoF5mVNwKr7D",
       "hOLzDqfODDxlFKGJWiIa"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "cheer_pro": {
     "prompt": "Large indoor arena crowd instantly erupting into a loud roar and applause, wide and reverberant, no music, no announcer",
@@ -283,8 +309,11 @@
       "XqpeT0VsEWZHvxERXV9d",
       "2k2TEr6UiwRlBUOwNMDE"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      1,
+      2
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "cheer_gym": {
     "prompt": "A small group of teenagers instantly cheering and clapping in a school sports hall, natural echo, no music",
@@ -301,8 +330,11 @@
       "uPlManF46q5tgsNWNSCj",
       "izjQeugZR9ExPLNY983w"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      1,
+      3
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "cheer_ysyakh": {
     "prompt": "Outdoor crowd at a summer festival instantly clapping and happily shouting, open air, no echo, no music",
@@ -319,8 +351,10 @@
       "TlhtTNnK117Qczxd51yr",
       "uqYupNYarnubknydEWCc"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "amb_pro": {
     "prompt": "Steady low murmur of a large indoor arena crowd waiting, distant and even, no cheering, no announcer, no music",
@@ -337,8 +371,10 @@
       "8KufSAFbh0feAckNIpif",
       "BPII386VL26iyFue8mMu"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "amb_gym": {
     "prompt": "Quiet old school sports hall room tone, faint radiator hum, one distant sneaker squeak, calm and steady, no voices",
@@ -355,8 +391,10 @@
       "UUltHqOQ1wxUxtv1PRnz",
       "gwyrNa2TQbfTLSpktxJo"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      4
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "amb_ysyakh": {
     "prompt": "Summer meadow ambience, light steady wind through grass, a skylark and distant birds, soft fluttering cloth ribbons, no voices",
@@ -373,8 +411,10 @@
       "VpPvQRDRTzjO0gIlBJVA",
       "P8Rc0kQdj0TU6Wm4T303"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      1
+    ],
+    "why": "выбрал автор игры на слух"
   },
   "ui_tap": {
     "prompt": "One single small soft wooden click, warm and close, dry",
@@ -391,7 +431,9 @@
       "ChZw2Aj3TutEg8GIxJAM",
       "uaaJQm2rQ9ZWgK1VhAbz"
     ],
-    "picked": 1,
-    "why": ""
+    "picked": [
+      2
+    ],
+    "why": "выбрал автор игры на слух"
   }
 }

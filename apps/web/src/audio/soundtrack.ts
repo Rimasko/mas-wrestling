@@ -61,12 +61,6 @@ export function createSoundtrack(mixer: Pick<Mixer, 'play' | 'ambience'>, random
         case 'step':
           hit('step', e.run ? 0.6 : 1, e.run ? 1.12 : 1)
           break
-        case 'cut':
-          hit('grip_slip')
-          break
-        case 'edge':
-          hit('edge')
-          break
         case 'end':
           if (e.reason === 'pulled') hit('drag')
           if (e.reason === 'fell') hit('fall')

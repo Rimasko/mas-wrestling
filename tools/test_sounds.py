@@ -27,7 +27,7 @@ class Sounds(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         sounds.TAKES, sounds.OUT, sounds.MANIFEST = root / 'takes', root / 'out', root / 'manifest.json'
-        sounds.MANIFEST.write_text(json.dumps({'step': {'picked': 1, 'why': ''}, 'amb_pro': {'picked': 1, 'why': ''}}))
+        sounds.MANIFEST.write_text(json.dumps({'step': {'picked': [1], 'why': ''}, 'amb_pro': {'picked': [1], 'why': ''}}))
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -54,30 +54,31 @@ class Sounds(unittest.TestCase):
         self.take('amb_pro', 2, tone(4, 0.1))
         sounds.suggest()
         m = json.loads(sounds.MANIFEST.read_text())
-        self.assertEqual(m['step']['picked'], 3)
-        self.assertEqual(m['amb_pro']['picked'], 2)
+        self.assertEqual(m['step']['picked'], [3])
+        self.assertEqual(m['amb_pro']['picked'], [2])
         self.assertTrue(m['step']['why'])
 
     def test_build_trims_and_levels(self):
         self.take('step', 1, silence(0.4) + tone(0.2, 0.05) + silence(1))
         self.take('amb_pro', 1, tone(12, 0.5))
         sounds.build()
-        step = sounds.measure(sounds.OUT / 'step.mp3')
+        step = sounds.measure(sounds.OUT / 'step-1.mp3')
         self.assertLess(step['attack'], 0.08)
         self.assertLess(step['length'], 0.45)
         self.assertAlmostEqual(step['lufs'], -16, delta=2)
         self.assertLessEqual(step['peak'], -0.9)
-        amb = sounds.measure(sounds.OUT / 'amb_pro.mp3')
+        amb = sounds.measure(sounds.OUT / 'amb_pro-1.mp3')
         self.assertAlmostEqual(amb['lufs'], -28, delta=1.5)
         self.assertAlmostEqual(amb['length'], 10, delta=0.2)
 
     def test_pick_rebuilds_one_file(self):
         self.take('step', 1, tone(0.1))
         self.take('step', 2, tone(0.3))
+        sounds.pick(['step', '1,2'])
+        self.assertEqual(json.loads(sounds.MANIFEST.read_text())['step']['picked'], [1, 2])
+        self.assertEqual(sorted(p.name for p in sounds.OUT.glob('*')), ['step-1.mp3', 'step-2.mp3'])
         sounds.pick(['step', '2'])
-        self.assertEqual(json.loads(sounds.MANIFEST.read_text())['step']['picked'], 2)
-        self.assertGreater(sounds.measure(sounds.OUT / 'step.mp3')['length'], 0.25)
-        self.assertFalse((sounds.OUT / 'amb_pro.mp3').exists())
+        self.assertEqual([p.name for p in sounds.OUT.glob('*')], ['step-2.mp3'])
         with self.assertRaises(SystemExit):
             sounds.pick(['step', '4'])
         with self.assertRaises(SystemExit):

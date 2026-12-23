@@ -188,7 +188,7 @@ test('бой со звуком идёт без ошибок: фон, «Чэ!», 
     const log: string[] = []
     const contexts: AudioContext[] = []
     Object.assign(window, {
-      __tones: Object.fromEntries(names.map((id, i) => [id, tone(length(i))])),
+      __tones: Object.fromEntries(names.map((id, i) => [id, [tone(length(i))]])),
       __audio: { contexts, count: (id: string) => log.filter((d) => d === length(names.indexOf(id)).toFixed(1)).length },
     })
     const Real = window.AudioContext

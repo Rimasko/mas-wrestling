@@ -2,12 +2,13 @@ import { bytes } from '../bytes.ts'
 
 export const SOUND_IDS = [
   'che', 'board_creak', 'step', 'jerk_hit', 'jerk_heavy', 'jerk_block', 'effort_hero', 'effort_champion',
-  'breath_tired', 'grip_slip', 'edge', 'whistle', 'fall', 'drag', 'mas_torn',
+  'breath_tired', 'whistle', 'fall', 'drag', 'mas_torn',
   'cheer_pro', 'cheer_gym', 'cheer_ysyakh', 'amb_pro', 'amb_gym', 'amb_ysyakh', 'ui_tap',
 ] as const
 
 export type SoundId = (typeof SOUND_IDS)[number]
-export type SoundFiles = Partial<Record<SoundId, string>>
+/** У звука может быть несколько дублей: каждый раз берётся случайный, но не тот же подряд. */
+export type SoundFiles = Partial<Record<SoundId, string[]>>
 
 export interface Mixer {
   play(id: SoundId, opts?: { gain?: number; rate?: number; pan?: number }): void
@@ -19,12 +20,12 @@ export interface Mixer {
   dispose(): void
 }
 
-/** Ссылки на звуки по именам файлов. Чего в папке нет, то молчит. */
+/** Ссылки на звуки по именам файлов `<id>-<дубль>.mp3`. Чего в папке нет, то молчит. */
 export function soundUrls(found: Record<string, string>): SoundFiles {
   const files: SoundFiles = {}
   for (const [path, url] of Object.entries(found)) {
-    const id = path.slice(path.lastIndexOf('/') + 1, -'.mp3'.length) as SoundId
-    if (SOUND_IDS.includes(id)) files[id] = url
+    const id = /([a-z_]+)-\d+\.mp3$/.exec(path)?.[1] as SoundId | undefined
+    if (id && SOUND_IDS.includes(id)) (files[id] ??= []).push(url)
   }
   return files
 }
@@ -50,31 +51,41 @@ interface Bed {
   dead: boolean
 }
 
-export function createMixer(enabled: boolean, files: SoundFiles = FILES): Mixer {
+export function createMixer(enabled: boolean, files: SoundFiles = FILES, random: () => number = Math.random): Mixer {
   let ctx: AudioContext | null = null
   let held = false
   let wanted: SoundId | null = null
   let level = 1
   let bed: Bed | null = null
-  const loading = new Map<SoundId, Promise<AudioBuffer | null>>()
-  const buffers = new Map<SoundId, AudioBuffer>()
+  const loading = new Map<SoundId, Promise<AudioBuffer[]>>()
+  const buffers = new Map<SoundId, AudioBuffer[]>()
+  const last = new Map<SoundId, AudioBuffer>()
   const voices = new Map<SoundId, AudioBufferSourceNode[]>()
 
-  function load(id: SoundId): Promise<AudioBuffer | null> {
+  function load(id: SoundId): Promise<AudioBuffer[]> {
     let job = loading.get(id)
     if (!job) {
-      const url = files[id]
       const audio = ctx!
-      job = !url ? Promise.resolve(null) : bytes(url)
+      // Битый дубль просто выпадает, остальные играют.
+      job = Promise.all((files[id] ?? []).map((url) => bytes(url)
         .then((data) => audio.decodeAudioData(data))
-        .then((buffer) => {
-          buffers.set(id, buffer)
-          return buffer
+        .catch(() => null)))
+        .then((all) => {
+          const good = all.filter((b) => b !== null)
+          buffers.set(id, good)
+          return good
         })
-        .catch(() => null)
       loading.set(id, job)
     }
     return job
+  }
+
+  function choose(id: SoundId): AudioBuffer | undefined {
+    const all = buffers.get(id) ?? []
+    const fresh = all.length > 1 ? all.filter((b) => b !== last.get(id)) : all
+    const buffer = fresh[Math.min(fresh.length - 1, Math.floor(random() * fresh.length))]
+    if (buffer) last.set(id, buffer)
+    return buffer
   }
 
   function unlock(): void {
@@ -139,7 +150,7 @@ export function createMixer(enabled: boolean, files: SoundFiles = FILES): Mixer 
     dropBed()
     const id = wanted
     if (!id) return
-    void load(id).then((buffer) => {
+    void load(id).then(([buffer]) => {
       if (!buffer || !ctx || !enabled || wanted !== id || bed) return
       const out = ctx.createGain()
       out.gain.value = 0
@@ -156,7 +167,7 @@ export function createMixer(enabled: boolean, files: SoundFiles = FILES): Mixer 
   return {
     play(id, { gain = 1, rate = 1, pan = 0 } = {}) {
       if (!enabled || held || !ctx) return
-      const buffer = buffers.get(id)
+      const buffer = choose(id)
       if (!buffer) return
       const list = voices.get(id) ?? []
       voices.set(id, list)

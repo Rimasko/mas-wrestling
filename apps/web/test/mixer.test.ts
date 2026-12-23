@@ -60,7 +60,8 @@ function fakeAudio(opts: { broken?: string[] } = {}) {
 
 const IDS: SoundId[] = ['che', 'step', 'fall', 'amb_pro', 'amb_gym']
 /** Вместо MP3 — data-ссылка с именем звука. */
-const FILES = Object.fromEntries(IDS.map((id) => [id, `data:audio/mpeg;base64,${btoa(id)}`]))
+const link = (name: string) => `data:audio/mpeg;base64,${btoa(name)}`
+const FILES = Object.fromEntries(IDS.map((id) => [id, [link(id)]]))
 const settle = () => new Promise((r) => setTimeout(r, 0))
 const gesture = async () => {
   window.dispatchEvent(new Event('pointerup'))
@@ -226,7 +227,20 @@ describe('микшер', () => {
     }).not.toThrow()
   })
 
-  it('берёт только MP3 с известными именами', () => {
-    expect(soundUrls({ '../assets/sound/step.mp3': 'a', '../assets/sound/чужой.mp3': 'b' })).toEqual({ step: 'a' })
+  it('дубли берёт случайно, но не один и тот же подряд; битый выпадает', async () => {
+    const audio = fakeAudio({ broken: ['step3'] })
+    const rolls = [0, 0, 0.99, 0.99]
+    const m = createMixer(true, { step: ['step1', 'step2', 'step3', 'step4'].map(link) }, () => rolls.shift()!)
+    mixers.push(m)
+    await gesture()
+    for (let i = 0; i < 4; i++) m.play('step')
+    expect(audio.sources.map((s) => s.buffer!.name)).toEqual(['step1', 'step2', 'step4', 'step2'])
+  })
+
+  it('берёт только MP3 с известными именами и собирает дубли', () => {
+    expect(soundUrls({
+      '../assets/sound/step-1.mp3': 'a', '../assets/sound/step-2.mp3': 'b', '/assets/mas_torn-4.mp3': 'c',
+      '../assets/sound/чужой-1.mp3': 'd', '../assets/sound/fall.mp3': 'e',
+    })).toEqual({ step: ['a', 'b'], mas_torn: ['c'] })
   })
 })

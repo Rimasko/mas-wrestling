@@ -22,8 +22,6 @@ INFO = {
     'effort_hero': ('Выдох Айаала', 'когда дёргаешь ты'),
     'effort_champion': ('Выдох чемпиона', 'когда дёргает соперник'),
     'breath_tired': ('Тяжёлое дыхание', 'боец без сил'),
-    'grip_slip': ('Ладони скользят', 'обманули сменой направления'),
-    'edge': ('Край доски', 'нога упёрлась в брусок'),
     'whistle': ('Свисток', 'фальстарт и второе предупреждение'),
     'fall': ('Падение', 'потерял баланс или вырвали мас'),
     'drag': ('Перетащили', 'перетянули через доску'),
@@ -71,7 +69,7 @@ textarea { width: 100%; min-height: 110px; padding: 10px; border: 1px solid var(
 <body>
 <main>
 <h1>Звуки MAS</h1>
-<p class="intro">Кнопки с номерами проигрывают дубли. Точка и рамка — дубль, который сейчас в игре. Если хочется другой, отметьте его в строке «Заменить на», а внизу скопируйте свой выбор и пришлите. Выбор по умолчанию сделан по измерениям, а не на слух.</p>
+<p class="intro">Кнопки с номерами проигрывают дубли. Точка и рамка — дубль, который сейчас в игре. Если хочется другой, отметьте его в строке «Заменить на», можно несколько: в игре они чередуются, а внизу скопируйте свой выбор и пришлите.</p>
 <div class="list" id="list">__CARDS__</div>
 <footer>
 <button id="copy">Скопировать мой выбор</button>
@@ -88,12 +86,14 @@ const status = document.getElementById('status')
 const choice = {}
 try { Object.assign(choice, JSON.parse(localStorage.getItem('mas.sounds.choice') || '{}')) } catch {}
 
+// Дублей можно отметить несколько: в игре они чередуются.
+const picked = (id) => (choice[id] || '').split(',').filter((n) => AUDIO[id][n])
 const stop = () => { player.pause(); playing?.classList.remove('playing'); playing = null }
 player.addEventListener('ended', stop)
 
 function show() {
-  for (const b of document.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', String((choice[b.dataset.id] ?? '') === b.dataset.pick))
-  out.value = Object.keys(AUDIO).filter((id) => choice[id] && AUDIO[id][choice[id]]).map((id) => id + ' ' + choice[id]).join('\\n')
+  for (const b of document.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', String(b.dataset.pick ? picked(b.dataset.id).includes(b.dataset.pick) : !picked(b.dataset.id).length))
+  out.value = Object.keys(AUDIO).filter((id) => picked(id).length).map((id) => id + ' ' + picked(id).join()).join('\\n')
   try { localStorage.setItem('mas.sounds.choice', JSON.stringify(choice)) } catch {}
 }
 
@@ -110,7 +110,7 @@ document.getElementById('list').addEventListener('click', (e) => {
     b.classList.add('playing')
     player.play().catch(() => { stop(); status.textContent = 'Не получилось проиграть ' + id + ' ' + play })
   } else {
-    if (pick) choice[id] = pick
+    if (pick) choice[id] = (picked(id).includes(pick) ? picked(id).filter((n) => n !== pick) : [...picked(id), pick]).sort((a, b) => a - b).join()
     else delete choice[id]
     status.textContent = ''
     show()
@@ -141,7 +141,7 @@ def card(sid, entry, found, built):
         return head + '<p class="empty">Дублей пока нет: в игре тишина.</p></article>'
     plays = ''.join(
         f'<button data-id="{sid}" data-play="{n}" aria-label="Проиграть дубль {n}"'
-        + (' class="current" title="сейчас в игре"' if built and n == entry['picked'] else '')
+        + (' class="current" title="сейчас в игре"' if built and n in entry['picked'] else '')
         + f'>{n}</button>' for n in found)
     picks = f'<button data-id="{sid}" data-pick="">Оставить</button>' + ''.join(
         f'<button data-id="{sid}" data-pick="{n}">{n}</button>' for n in found)
@@ -153,7 +153,7 @@ def build(page=None):
     for sid, entry in sounds.load().items():
         found = sounds.takes(sid)
         audio[sid] = {str(n): 'data:audio/mpeg;base64,' + base64.b64encode(p.read_bytes()).decode() for n, p in found.items()}
-        cards.append(card(sid, entry, found, (sounds.OUT / f'{sid}.mp3').exists()))
+        cards.append(card(sid, entry, found, any(sounds.OUT.glob(f'{sid}-*.mp3'))))
     page = page or PAGE
     page.write_text(TEMPLATE.replace('__CARDS__', ''.join(cards)).replace('__AUDIO__', json.dumps(audio)), encoding='utf-8')
     print(f'{page}: {page.stat().st_size / 1024:.0f} КБ, дублей {sum(len(v) for v in audio.values())}')

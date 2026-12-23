@@ -74,12 +74,19 @@ describe('события', () => {
   it('тон гуляет на ±5 %', () => {
     const t = make()
     roll = 0
-    t.onEvent({ type: 'edge', side: 0 }, s)
+    t.onEvent({ type: 'step', side: 0, run: false }, s)
     roll = 1
-    t.onEvent({ type: 'cut', side: 0 }, s)
-    expect(ids()).toEqual(['edge', 'grip_slip'])
+    t.onEvent({ type: 'step', side: 0, run: false }, s)
+    expect(ids()).toEqual(['step', 'step'])
     expect(played[0][1].rate).toBeCloseTo(0.95)
     expect(played[1][1].rate).toBeCloseTo(1.05)
+  })
+
+  it('смена направления и край доски молчат', () => {
+    const t = make()
+    t.onEvent({ type: 'cut', side: 0 }, s)
+    t.onEvent({ type: 'edge', side: 0 }, s)
+    expect(played).toEqual([])
   })
 
   it('фальстарт — свисток; со вторым предупреждением он один', () => {

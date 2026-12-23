@@ -3,7 +3,7 @@
 python tools/sounds.py measure          измерения каждого дубля
 python tools/sounds.py suggest          выбрать дубли по измерениям (перезаписывает picked и why)
 python tools/sounds.py build            собрать apps/web/src/assets/sound из выбранных
-python tools/sounds.py pick step 3      заменить выбор и пересобрать один файл
+python tools/sounds.py pick step 1,3    взять дубли 1 и 3 (в игре чередуются случайно)
 """
 import json
 import math
@@ -19,18 +19,18 @@ MANIFEST = ROOT / 'docs' / 'sounds' / 'manifest.json'
 OUT = ROOT / 'apps' / 'web' / 'src' / 'assets' / 'sound'
 
 RATE = 44100
-BUDGET = 450 * 1024
+BUDGET = 700 * 1024
 # Самое долгое, что остаётся в игре, секунды: иначе всё вместе не влезает в BUDGET.
 LONGEST = {
     'che': 0.8, 'board_creak': 0.8, 'step': 0.35, 'jerk_hit': 0.45, 'jerk_heavy': 0.7, 'jerk_block': 0.4,
-    'effort_hero': 0.6, 'effort_champion': 0.7, 'breath_tired': 2.0, 'grip_slip': 0.5, 'edge': 0.4,
-    'whistle': 0.7, 'fall': 0.7, 'drag': 1.1, 'mas_torn': 0.5, 'cheer_pro': 2.3, 'cheer_gym': 2.3,
+    'effort_hero': 0.6, 'effort_champion': 0.7, 'breath_tired': 2.0,
+    'whistle': 2.0, 'fall': 0.7, 'drag': 1.1, 'mas_torn': 0.5, 'cheer_pro': 2.3, 'cheer_gym': 2.3,
     'cheer_ysyakh': 2.3, 'amb_pro': 10.0, 'amb_gym': 10.0, 'amb_ysyakh': 10.0, 'ui_tap': 0.2,
 }
 # Звуки, где по замыслу одно событие: второй удар — брак.
 ONE_HIT = {
     'che', 'step', 'jerk_hit', 'jerk_heavy', 'jerk_block', 'effort_hero', 'effort_champion',
-    'grip_slip', 'edge', 'whistle', 'fall', 'mas_torn', 'ui_tap',
+    'whistle', 'fall', 'mas_torn', 'ui_tap',
 }
 FAST_ATTACK = 0.06
 
@@ -152,7 +152,7 @@ def suggest():
             why = f"по измерениям, не на слух: атака {m['attack'] * 1000:.0f} мс, ударов {m['hits']}"
             if score(n)[0] or score(n)[1]:
                 why += '; все дубли нарушают критерий (атака до 60 мс, один удар), взят лучший'
-        entry['picked'], entry['why'] = n, why
+        entry['picked'], entry['why'] = [n], why
         print(f'{sid}: {n} — {why}')
     save(manifest)
 
@@ -179,7 +179,7 @@ def build_one(sid, n):
     gain = min(target - lufs(s), -1.5 - peak + 6)
     limit = 10 ** (-1.5 / 20)
     OUT.mkdir(parents=True, exist_ok=True)
-    out = OUT / f'{sid}.mp3'
+    out = OUT / f'{sid}-{n}.mp3'
     for _ in range(4):
         raw = subprocess.run(
             ['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-',
@@ -202,10 +202,17 @@ def total():
         sys.exit('Звуки не влезают в бюджет')
 
 
+def build_sound(sid, numbers):
+    for old in OUT.glob(f'{sid}-*.mp3'):
+        old.unlink()
+    for n in numbers:
+        build_one(sid, n)
+
+
 def build():
     for sid, entry in load().items():
         if takes(sid):
-            build_one(sid, entry['picked'])
+            build_sound(sid, entry['picked'])
         else:
             print(f'{sid}: дублей нет, в игре будет тишина')
     total()
@@ -213,13 +220,14 @@ def build():
 
 def pick(args):
     if not args or len(args) % 2:
-        sys.exit('Как выбирать: python tools/sounds.py pick step 3')
+        sys.exit('Как выбирать: python tools/sounds.py pick step 1,3')
     manifest = load()
-    for sid, n in zip(args[::2], args[1::2]):
-        if sid not in manifest or not n.isdigit() or int(n) not in takes(sid):
-            sys.exit(f'Нет такого дубля: {sid} {n}')
-        manifest[sid]['picked'], manifest[sid]['why'] = int(n), 'выбран вручную'
-        build_one(sid, int(n))
+    for sid, chosen in zip(args[::2], args[1::2]):
+        numbers = sorted({int(n) if n.isdigit() else 0 for n in chosen.split(',')})
+        if sid not in manifest or not set(numbers) <= set(takes(sid)):
+            sys.exit(f'Нет такого дубля: {sid} {chosen}')
+        manifest[sid]['picked'], manifest[sid]['why'] = numbers, 'выбран вручную'
+        build_sound(sid, numbers)
     save(manifest)
     total()
 
