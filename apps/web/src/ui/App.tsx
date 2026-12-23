@@ -175,7 +175,11 @@ export function App({ game, career, account, resumed }: {
     window.addEventListener('hashchange', follow)
     return () => window.removeEventListener('hashchange', follow)
   }, [game])
-  const enter = () => setPage(invite ? 'online' : 'menu')
+  const enter = () => {
+    // Вернулся от провайдера ни с чем: в меню он бы этого не заметил.
+    if (canEnter && accountNotice) return open('login')
+    setPage(invite ? 'online' : 'menu')
+  }
   if (import.meta.env.DEV) Object.assign((window as unknown as { __mas: object }).__mas ?? {}, { room: () => room })
 
   const chooseArena = (id: ArenaId) => { setArena(id); save('arena', id) }
@@ -193,7 +197,7 @@ export function App({ game, career, account, resumed }: {
   }
   const settings = { quality, toggleQuality, sound, toggleSound }
   const open = (to: 'login' | 'privacy') => {
-    setBack(page === 'privacy' ? back : page)
+    setBack(page === 'privacy' ? back : page === 'splash' ? 'menu' : page)
     setPage(to)
   }
   const accountBox = config && (

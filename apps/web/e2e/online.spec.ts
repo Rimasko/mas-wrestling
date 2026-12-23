@@ -295,6 +295,13 @@ test.describe('с сервером', () => {
     await expect(button(host, 'Вдвоём по сети')).toBeVisible()
   })
 
+  test('после неудачного входа игрок видит, что вход не удался', async ({ browser }) => {
+    const page = await player(browser, '/?login=error')
+    await expect(page.getByText('Войти не получилось. Попробуй ещё раз.')).toBeVisible()
+    await button(page, 'Не сейчас').click()
+    await expect(button(page, 'Свободный бой')).toBeVisible()
+  })
+
   test('войти можно и на новом устройстве, где сохранять нечего', async ({ browser }) => {
     const page = await player(browser, '/')
     await button(page, 'Вход').click()

@@ -223,7 +223,11 @@ func newFake(t *testing.T) *fake {
 	f := &fake{key: key}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
-		reply(w, 200, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k", Algorithm: "RS256", Use: "sig"}}})
+		// Ключ secp256k1 есть в списке настоящего Telegram, а go-jose его не знает.
+		unknown := map[string]string{"kty": "EC", "crv": "secp256k1", "alg": "ES256K", "kid": "new", "use": "sig",
+			"x": "eb5mfvncu6xVoGKVzocLBwKb_NstzijZWfKBWxb4F5g", "y": "SDradyajxGVdpPv8DhEIqP0XtEimhVQZnEfQj_sQ1Lg"}
+		reply(w, 200, map[string]any{"keys": []any{unknown,
+			jose.JSONWebKey{Key: &key.PublicKey, KeyID: "k", Algorithm: "RS256", Use: "sig"}}})
 	})
 	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
 		sum := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
@@ -408,5 +412,22 @@ func TestIsLoopback(t *testing.T) {
 		if IsLoopback(addr) != want {
 			t.Error(addr)
 		}
+	}
+}
+
+func TestTokenShapeHidesPlayer(t *testing.T) {
+	f := newFake(t)
+	raw := f.sign(t, f.key, func(c map[string]any) { c["aud"], c["sub"], c["name"] = 777001, "player-sub", "Имя" })
+	got := tokenShape(raw, f.URL)
+	for _, secret := range []string{"777001", "player-sub", "Имя", raw} {
+		if strings.Contains(got, secret) {
+			t.Fatal(got)
+		}
+	}
+	if !strings.Contains(got, `alg="RS256" aud=float64 iss верный=true sub есть=true`) {
+		t.Fatal(got)
+	}
+	if got := tokenShape("", f.URL); !strings.Contains(got, "не JWT") {
+		t.Fatal(got)
 	}
 }

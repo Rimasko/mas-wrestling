@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -47,11 +48,13 @@ type authenticators struct {
 	yandexCfg        *oauth2.Config
 	telegramCfg      *oauth2.Config
 	yandexInfo       string
+	telegramIssuer   string
 }
 
 func newAuthenticators(cfg Config) authenticators {
 	a := authenticators{http: &http.Client{Timeout: 10 * time.Second}}
-	ctx := oidc.ClientContext(context.Background(), a.http)
+	keys := &http.Client{Timeout: a.http.Timeout, Transport: knownKeys{http.DefaultTransport}}
+	ctx := oidc.ClientContext(context.Background(), keys)
 	// Ключи скачиваются при первой проверке: запуск не зависит от чужой сети.
 	verifier := func(p Provider) *oidc.IDTokenVerifier {
 		return oidc.NewVerifier(p.Issuer, oidc.NewRemoteKeySet(ctx, p.JWKSURL), &oidc.Config{
@@ -76,7 +79,7 @@ func newAuthenticators(cfg Config) authenticators {
 	if cfg.Telegram.Enabled {
 		p := cfg.Telegram.or("https://oauth.telegram.org", "https://oauth.telegram.org/auth", "https://oauth.telegram.org/token",
 			"https://oauth.telegram.org/.well-known/jwks.json", "")
-		a.telegram, a.telegramCfg = verifier(p), oauth("telegram", p, "openid")
+		a.telegram, a.telegramCfg, a.telegramIssuer = verifier(p), oauth("telegram", p, "openid"), p.Issuer
 	}
 	return a
 }
@@ -208,6 +211,9 @@ func (s *Server) telegramSubject(ctx context.Context, token *oauth2.Token) (stri
 	raw, _ := token.Extra("id_token").(string)
 	id, err := s.auth.telegram.Verify(ctx, raw)
 	if err != nil || id.Subject == "" {
+		// Причину знает только библиотека; данных игрока в её тексте нет, но он бывает длинным.
+		reason := []rune(fmt.Sprint(err))
+		log.Printf("вход telegram: %s; %s", tokenShape(raw, s.auth.telegramIssuer), string(reason[:min(len(reason), 200)]))
 		return "", errToken
 	}
 	return id.Subject, nil
