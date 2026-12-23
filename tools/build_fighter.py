@@ -18,6 +18,10 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 from scipy.ndimage import distance_transform_edt
+from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components, dijkstra
+from scipy.sparse.linalg import spsolve
+from scipy.spatial import cKDTree
 
 ARGS = sys.argv[1:]
 MESH = None
@@ -98,11 +102,51 @@ else:
     body.vertex_groups.remove(body.vertex_groups['thin'])
 print('треугольников после упрощения:', len(body.data.polygons))
 
+def armpit(side):
+    """Верх просвета между рукой и боком: линия от груди к спине."""
+    x, _, _ = SPEC['soft']['armpit']
+    line = []
+    for y in np.arange(-0.1, 0.14, 0.01):
+        up = []
+        for dx in np.arange(-0.1, 0.1, 0.004):
+            hit = tree.ray_cast(Vector((side * (x + dx), y, SPEC['mid']['spine'] - 0.05)), Vector((0, 0, 1)))
+            # Луч, начатый внутри тела, выходит через плечо: там нормаль смотрит вверх.
+            if hit[0] and hit[1].z < 0:
+                up.append(hit[0][:])
+        if up:
+            line.append(max(up, key=lambda q: q[2]))
+    line = np.array(line)
+    return line[line[:, 2] > np.median(line[:, 2]) - 0.05]
+
+
 # Новая развёртка и перенос цвета с исходника: после упрощения старая рвётся на швах.
 body.data.uv_layers.active = body.data.uv_layers.new(name='game')
 bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(80), island_margin=0.003, area_weight=0.3)
+if 'armhole' in SPEC:
+    # Под мышкой грани стоят к общей проекции круто и сплющиваются: край проймы вышел бы лохматым.
+    # Разворачиваем это место отдельно и крупнее.
+    bpy.ops.mesh.select_mode(type='FACE')
+    bpy.ops.mesh.select_all(action='DESELECT')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    middle = np.array([p.center[:] for p in body.data.polygons])
+    pits = cKDTree(np.concatenate([armpit(s) for s in (1, -1)])).query(middle)[0] < SPEC['armhole']['radius'] * 0.8
+    body.data.polygons.foreach_set('select', pits)
+    print('граней под мышками:', pits.sum())
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(45), island_margin=0.003, area_weight=0.3)
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode='OBJECT')
+    layer = body.data.uv_layers['game'].data
+    flat = np.empty(len(layer) * 2, 'f4')
+    layer.foreach_get('uv', flat)
+    flat = flat.reshape(-1, 3, 2)
+    flat[pits] *= 1.6
+    layer.foreach_set('uv', flat.ravel())
+    bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.uv.pack_islands(rotate=True, margin=0.003)
 bpy.ops.object.mode_set(mode='OBJECT')
 
@@ -137,15 +181,21 @@ new_uv *= (1 - 8 / SIZE) / new_uv.max()
 new_uv += 4 / SIZE
 body.data.uv_layers['game'].data.foreach_set('uv', new_uv.ravel())
 low = tri_points(body.data)
-cells, points = [], []
+cells, points, owner, share = [], [], [], []
 for t, uv in enumerate(new_uv * SIZE):
     lo, hi = np.floor(uv.min(0)).astype(int), np.ceil(uv.max(0)).astype(int) + 1
     gx, gy = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]))
     c = np.stack([gx.ravel(), gy.ravel()], 1)
     w = bary(c + 0.5, np.repeat(uv[None], len(c), 0))
     ok = (w > -0.02).all(1)
+    if 'armhole' in SPEC and not ok.any():
+        # Грань мельче точки текстуры: отдаём ей ближайшую, иначе туда попал бы цвет соседнего островка.
+        ok[np.abs(c + 0.5 - uv.mean(0)).sum(1).argmin()] = True
+        w = w.clip(0, 1) / np.maximum(w.clip(0, 1).sum(1, keepdims=True), 1e-6)
     cells.append(c[ok])
     points.append(w[ok] @ low[t])
+    owner.append(np.full(ok.sum(), t))
+    share.append(w[ok])
 cells, points = np.concatenate(cells).clip(0, SIZE - 1), np.concatenate(points)
 print('точек текстуры:', len(cells))
 hits = [tree.find_nearest(Vector(q)) for q in points]
@@ -181,6 +231,90 @@ for rule in SPEC.get('color', []):
         much *= np.clip(np.minimum.reduce([u - x0_, x1_ - u, v - z0_, z1_ - v]) / 0.015 + 1, 0, 1)
     much = much[:, None]
     got = (got * (1 - much) + much * (b if rule.get('fill') else got * b / a)).clip(0, 1)
+
+
+def armhole(rule):
+    """
+    Край проймы под мышкой. На исходнике это место спрятано под прижатой рукой, и цвет там размазан,
+    а с поднятыми руками оно на виду. Берём край там, где он виден, спереди и сзади, плавно ведём его
+    через подмышку и красим заново: с одной стороны кожа, с другой кайма и ткань.
+    """
+    mesh = body.data
+    v = np.empty(len(mesh.vertices) * 3, 'f4')
+    mesh.vertices.foreach_get('co', v)
+    v = v.reshape(-1, 3)
+    corners = np.empty(len(mesh.loops), 'i4')
+    mesh.loops.foreach_get('vertex_index', corners)
+    corners = corners.reshape(-1, 3)
+    skin, cloth = rgb(rule['skin']), rgb(rule['cloth'])
+    total = np.maximum(got.sum(1), 1e-3)
+    bare = (np.abs(got / total[:, None] - skin / skin.sum()).sum(1) < 0.1) & (total > 0.55 * skin.sum())
+    # Кожа или ткань в вершине — по большинству ближайших к ней точек текстуры.
+    votes, all_ = np.zeros(len(v)), np.zeros(len(v))
+    top = share_.argmax(1)
+    close = share_.max(1) > 0.6
+    who = corners[owner_, top][close]
+    np.add.at(votes, who, bare[close])
+    np.add.at(all_, who, 1)
+    is_skin = votes > all_ / 2
+    links = np.array([e.vertices[:] for e in mesh.edges])
+    size = np.linalg.norm(v[links[:, 0]] - v[links[:, 1]], axis=1)
+    n_ = len(v)
+    # Складки, нарисованные на коже, — не край одежды: мелкие пятна сливаем с тем, что вокруг.
+    same = is_skin[links[:, 0]] == is_skin[links[:, 1]]
+    _, island = connected_components(coo_matrix((np.ones(same.sum()), links[same].T), (n_, n_)), directed=False)
+    is_skin ^= np.bincount(island)[island] < 40
+    graph = coo_matrix((size, links.T), (n_, n_)).tocsr()
+    for side in (1, -1):
+        pit = armpit(side)
+        far = cKDTree(pit).query(v)[0]
+        hidden = far < rule['radius']
+        rim = links[(is_skin[links[:, 0]] != is_skin[links[:, 1]]) & ~hidden[links].any(1)]
+        rim = np.unique(rim[(far[rim] < rule['radius'] + 0.15).all(1)])
+        # Расстояние до края вдоль поверхности: плюс на коже, минус на ткани.
+        way = dijkstra(graph, directed=False, indices=rim, min_only=True, limit=0.4)
+        way = np.where(np.isfinite(way), way, 0.4) * np.where(is_skin, 1, -1)
+        # Внутри зоны поле натягиваем по соседям, как мыльную плёнку: его нуль и есть новый край.
+        # Чем меньше `pull`, тем ближе край к ткани: видимые концы при этом остаются на месте.
+        way[(way < 0) & ~hidden] *= rule.get('pull', 1)
+        k = coo_matrix((np.tile(1 / np.maximum(size, 1e-4), 2), (np.r_[links[:, 0], links[:, 1]], np.r_[links[:, 1], links[:, 0]])), (n_, n_)).tocsr()
+        lap = diags(np.asarray(k.sum(1)).ravel()) - k
+        way[hidden] = spsolve(lap[hidden][:, hidden].tocsc(), -lap[hidden][:, ~hidden] @ way[~hidden])
+        # Приводим поле к метрам: иначе ширина каймы гуляла бы вместе с его крутизной.
+        a_, b_, c_ = (v[corners[:, i]] for i in range(3))
+        fa, fb, fc = (way[corners[:, i]] for i in range(3))
+        up = np.cross(b_ - a_, c_ - a_)
+        area = np.maximum((up * up).sum(1), 1e-14)
+        steep = np.linalg.norm(np.cross(up, (c_ - b_) * fa[:, None] + (a_ - c_) * fb[:, None] + (b_ - a_) * fc[:, None]), axis=1) / area
+        weight = np.sqrt(area)
+        grade, whole = np.zeros(n_), np.full(n_, 1e-12)
+        for i in range(3):
+            np.add.at(grade, corners[:, i], np.minimum(steep, 4) * weight)
+            np.add.at(whole, corners[:, i], weight)
+        grade /= whole
+        for _ in range(40):
+            grade = k @ grade / np.asarray(k.sum(1)).ravel()
+        way /= np.maximum(grade, 0.1)
+        at_ = cKDTree(pit).query(points)[0]
+        inside = np.where(at_ < rule['radius'])[0]
+        f = (way[corners[owner_[inside]]] * share_[inside]).sum(1)
+        old_, new = got[inside], got[inside].copy()
+        much = np.clip((rule['radius'] - at_[inside]) / 0.02, 0, 1)[:, None]
+        paint = lambda mask, c: new.__setitem__(slice(None), new * (1 - mask[:, None]) + c * mask[:, None])
+        soft_ = lambda d: np.clip(d / 0.0016 + 0.5, 0, 1)
+        width = rule.get('width', 0)
+        # На ткани чиним только чужое — кожу и расплывшуюся кайму: складки и полоса на боку остаются.
+        paint(((f < 0) & (bare[inside] | (f > -width - rule.get('clear', 0)))).astype('f4'), cloth)
+        if width:
+            paint(soft_(f + width) * (f < 0.002), rgb(rule['trim']))
+        paint(soft_(f), skin)
+        got[inside] = old_ * (1 - much) + new * much
+        print('пройма:', side, 'подмышка', pit.min(0).round(2), pit.max(0).round(2), 'точек края', len(rim))
+
+
+if 'armhole' in SPEC:
+    owner_, share_ = np.concatenate(owner), np.concatenate(share)
+    armhole(SPEC['armhole'])
 sheet = np.zeros((SIZE, SIZE, 3), 'f4')
 filled = np.zeros((SIZE, SIZE), bool)
 sheet[cells[:, 1], cells[:, 0]] = got

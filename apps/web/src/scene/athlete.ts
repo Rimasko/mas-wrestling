@@ -55,6 +55,8 @@ export async function loadAthlete(modelUrl: string, mapUrl: string): Promise<Ath
   const [model, image] = await fetchAthlete(modelUrl, mapUrl)
   const gltf = await new GLTFLoader().parseAsync(model, '')
   const map = new Texture(image)
+  // Под мышками сетка сильно растянута: без этого край одежды там размывается.
+  map.anisotropy = 8
   map.needsUpdate = true
   map.colorSpace = SRGBColorSpace
   map.flipY = false
