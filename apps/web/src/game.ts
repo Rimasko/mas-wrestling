@@ -29,7 +29,8 @@ export interface Fight {
 
 /**
  * Бой, который ведёт кто-то другой (сеть): Game только отдаёт ему ввод и показывает его состояние.
- * Всё здесь — в сторонах симуляции, зеркалить для гостя не нужно.
+ * Всё здесь — в сторонах симуляции, зеркалить для гостя не нужно. Поля названы как у
+ * `createOnlineMatch` из packages/net.
  */
 export interface Remote {
   /** Какой из бойцов мой. */
@@ -38,12 +39,19 @@ export interface Remote {
   fighters: [FighterId, FighterId]
   arena?: ArenaId
   /** Нынешнее состояние; после отката это может быть другой объект. */
-  readonly bout: BoutState
-  /** Счёт вести только по подтверждённым тикам: по росту `round` Game показывает итог. */
+  readonly state: BoutState
+  /** Номер схватки: по его смене Game начинает показывать новую. */
+  readonly bout: number
+  /** Схватка подтверждённо закончена: предсказанный конец откат ещё может отменить. */
+  readonly ended: boolean
+  /** Счёт по подтверждённым схваткам. `over` без `ended` — поединок отдан из-за обрыва. */
   readonly match: MatchState
-  /** Один тик с моим вводом. События — без повторов после отката. */
-  tick(input: Intent): BoutEvent[]
-  /** «Дальше» на экране итога. Новая схватка начинается, когда `bout` перестаёт быть законченным. */
+  /**
+   * Один тик. `take` отдаёт мой накопленный ввод: звать только когда тик действительно считается,
+   * иначе нажатия пропадут, пока бой замер. События — без повторов после отката.
+   */
+  tick(take: () => Intent): BoutEvent[]
+  /** «Дальше» на экране итога. */
   next?(): void
   /** Вышли в меню. */
   leave?(): void
@@ -64,6 +72,7 @@ export interface Snapshot {
 }
 
 const RESULT_DELAY = 1.4
+const scoreKey = (m: MatchState) => `${m.score.join(':')} ${m.round} ${m.over}`
 
 /** Связывает бой, ввод, соперника и экраны. Про React и Three.js не знает. */
 export class Game {
@@ -81,9 +90,9 @@ export class Game {
   private ai!: Ai
   private fighters = this.fight.fighters
   private afterEnd = 0
-  /** Сколько схваток было подтверждено к началу этой и сколько уже показано (только сеть). */
-  private startRound = 0
-  private shownRound = 0
+  /** Какая схватка и какой счёт уже показаны (только сеть). */
+  private number = 0
+  private score = ''
   private listeners = new Set<() => void>()
   private snapshot!: Snapshot
 
@@ -91,9 +100,9 @@ export class Game {
     () => this.tick(),
     (dt) => {
       this.onFrame?.(this.bout, this.loop.paused ? 0 : dt)
-      // В сети итог схватки показываем, только когда он подтверждён: предсказанный откат может отменить.
-      const settled = !this.remote || this.remote.match.round > this.startRound
-      if (this.screen === 'bout' && this.bout.phase === 'over' && settled && !this.loop.paused) {
+      const { remote } = this
+      const over = remote ? remote.match.over || (remote.ended && this.bout.phase === 'over') : this.bout.phase === 'over'
+      if (this.screen === 'bout' && over && !this.loop.paused) {
         this.afterEnd += dt
         if (this.afterEnd >= RESULT_DELAY) this.setScreen('result')
       }
@@ -190,9 +199,12 @@ export class Game {
   }
 
   private beginRemote(): void {
-    this.startRound = this.shownRound = this.remote!.match.round
+    this.number = this.remote!.bout
+    this.score = scoreKey(this.remote!.match)
     // Новый объект на каждую схватку, а внутри неё — один и тот же: экраны держат ссылку на него.
-    this.bout = this.seen(this.remote!.bout)
+    this.bout = this.seen(this.remote!.state)
+    // Нажатое, пока ждали соперника, не должно стать фальстартом.
+    this.input.releaseAll()
     this.afterEnd = 0
     this.setScreen('bout')
   }
@@ -224,14 +236,16 @@ export class Game {
 
   private tickRemote(remote: Remote): void {
     const mine = remote.side === 0
-    const input = this.input.take()
-    const events = remote.tick(mine ? input : { ...input, step: mirrorStep(input.step) })
-    const next = remote.match.round > this.startRound && remote.bout.phase !== 'over'
-    if (next) this.beginRemote()
-    else Object.assign(this.bout, this.seen(remote.bout))
+    const events = remote.tick(() => {
+      const input = this.input.take()
+      return mine ? input : { ...input, step: mirrorStep(input.step) }
+    })
+    // Поединок, отданный из-за обрыва, меняет номер, но новой схватки за ним нет.
+    if (remote.bout !== this.number && !remote.match.over) this.beginRemote()
+    else Object.assign(this.bout, this.seen(remote.state))
     for (const e of events) this.emit(mine ? e : mirrorEvent(e))
-    if (remote.match.round !== this.shownRound) {
-      this.shownRound = remote.match.round
+    if (scoreKey(remote.match) !== this.score) {
+      this.score = scoreKey(remote.match)
       this.publish()
     }
   }

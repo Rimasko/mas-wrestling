@@ -94,30 +94,57 @@ describe('зеркало', () => {
   })
 })
 
-/** «Сеть» в памяти: соперник только жмёт «Тягу», бой считается здесь же. */
+/** «Сеть» в памяти: соперник ничего не жмёт, бой считается здесь же. */
 function fakeRemote(side: Side) {
-  let bout: BoutState = createBout(3)
-  const match = createMatch()
+  let state: BoutState = createBout(3)
+  let match = createMatch()
+  let bout = 0
+  let ended = false
+  let waiting = false
   const inputs: Intent[] = []
+  let ticks = 0
   const remote: Remote = {
     side,
     fighters: ['ayaal', 'dyuluur'],
+    get state() { return state },
     get bout() { return bout },
-    match,
-    tick(input) {
+    get ended() { return ended },
+    get match() { return match },
+    tick(take) {
+      ticks++
+      if (waiting) return []
+      const input = take()
       inputs.push(input)
       // Как после отката: состояние каждый тик — новый объект.
-      bout = structuredClone(bout)
+      state = structuredClone(state)
       const both: [Intent, Intent] = [IDLE, IDLE]
       both[side] = input
-      const events = tickBout(bout, both)
-      if (events.some((e) => e.type === 'end')) recordBout(match, bout)
+      const events = tickBout(state, both)
+      if (events.some((e) => e.type === 'end')) {
+        recordBout(match, state)
+        ended = true
+      }
       return events
     },
-    next() { bout = createBout(4) },
+    next() {
+      if (match.over) match = createMatch()
+      state = createBout(4)
+      bout++
+      ended = false
+    },
     leave: vi.fn(),
   }
-  return { remote, inputs, match, sim: () => bout }
+  return {
+    remote,
+    ticks: () => ticks,
+    sim: () => state,
+    wait: (on: boolean) => { waiting = on },
+    /** Соперник пропал: поединок отдан без конца схватки. */
+    forfeit: () => {
+      match = { ...match, over: true, winner: side }
+      bout++
+    },
+  }
 }
 
 describe.each([0, 1] as const)('бой по сети, моя сторона %s', (side) => {
@@ -155,17 +182,48 @@ describe.each([0, 1] as const)('бой по сети, моя сторона %s',
 
   it('паузы нет, отставание догоняется, выход сообщается драйверу', () => {
     const game = new Game()
-    const { remote, inputs } = fakeRemote(side)
+    const { remote, ticks } = fakeRemote(side)
     game.watch(remote)
     game.pause()
     expect(snap(game).paused).toBe(false)
     game.loop.frame((now += 16))
-    const before = inputs.length
+    const before = ticks()
     game.loop.frame((now += 1000))
     for (let i = 0; i < 3; i++) game.loop.frame(now)
-    expect(inputs.length - before).toBeGreaterThanOrEqual(59)
+    expect(ticks() - before).toBeGreaterThanOrEqual(59)
     game.toMenu()
     expect(remote.leave).toHaveBeenCalled()
     expect(game.loop.catchUp).toBe(false)
+  })
+
+  it('после конца поединка начинается новый, хотя счёт сброшен', () => {
+    const game = new Game()
+    const { remote, sim } = fakeRemote(side)
+    game.watch(remote)
+    for (const score of [1, 2]) {
+      run(game, () => snap(game).bout.phase === 'live')
+      sim().fighters[side === 0 ? 1 : 0].grip = 0
+      run(game, () => snap(game).screen === 'result')
+      expect(snap(game).match.score).toEqual([score, 0])
+      game.nextBout()
+      run(game, () => snap(game).screen === 'bout')
+    }
+    expect(snap(game).match).toMatchObject({ score: [0, 0], over: false })
+  })
+
+  it('пока бой замер, нажатия не теряются; победа из-за обрыва показывается', () => {
+    const game = new Game()
+    const { remote, wait, forfeit } = fakeRemote(side)
+    game.watch(remote)
+    run(game, () => snap(game).bout.phase === 'live')
+    wait(true)
+    game.input.press('left', 'k')
+    game.input.release('k')
+    for (let i = 0; i < 5; i++) game.loop.frame((now += 1000 / 60))
+    wait(false)
+    run(game, () => snap(game).bout.fighters[0].x < -0.05)
+    forfeit()
+    run(game, () => snap(game).screen === 'result')
+    expect(snap(game).match).toMatchObject({ over: true, winner: 0 })
   })
 })
