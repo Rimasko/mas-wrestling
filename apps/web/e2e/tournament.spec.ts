@@ -81,6 +81,19 @@ test('турнир из меню: сетка по числу бойцов с м�
   expect((await saved(page)).finished[0]).toMatchObject({ champion: true, size: 8 })
 })
 
+test('женский турнир: один финал за кубок', async ({ page }) => {
+  await button(page, 'Турнир').click()
+  await button(page, 'Туйаара').click()
+  await button(page, 'К сетке').click()
+  await expect(heading(page, 'Бой за кубок')).toBeVisible()
+  await toPlatform(page)
+  expect(await page.evaluate('window.__mas.game.getSnapshot().fighters')).toEqual(['tuyaara', 'sardaana'])
+  await match(page, true)
+  await button(page, 'Награждение').click()
+  await expect(heading(page, 'Победитель кубка')).toBeVisible()
+  expect((await saved(page)).finished[0]).toMatchObject({ champion: true, size: 2, division: 'women' })
+})
+
 test('вызов чемпиону: от выбора бойца до награждения и таблицы', async ({ page }) => {
   await button(page, 'Турнир').click()
   await expect(button(page, 'Дьулуур — закрыт, за кубок')).toBeDisabled()
@@ -102,7 +115,8 @@ test('вызов чемпиону: от выбора бойца до награ�
   await button(page, 'Победители').click()
   await expect(page.locator('.board tbody tr')).toHaveCount(0)
   await button(page, 'Женская').click()
-  await expect(page.getByText('вместе с моделями')).toBeVisible()
+  // Женщин пока две: сетка в общую таблицу не идёт, и экран это объясняет.
+  await expect(page.getByText('с сеткой от 4')).toBeVisible()
   await button(page, '‹ Назад').click()
   await expect(button(page, 'Продолжить турнир')).toBeHidden()
   await button(page, 'Свободный бой').click()

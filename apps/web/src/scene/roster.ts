@@ -14,6 +14,8 @@ import ivanMap from '../assets/ivan.jpg'
 import ivanModel from '../assets/ivan.glb?url'
 import sandalMap from '../assets/sandal.jpg'
 import sandalModel from '../assets/sandal.glb?url'
+import sardaanaMap from '../assets/sardaana.jpg'
+import sardaanaModel from '../assets/sardaana.glb?url'
 import type { Build } from './athlete.ts'
 
 export interface RosterEntry {
@@ -63,6 +65,11 @@ export const ROSTER: Partial<Record<FighterId, RosterEntry>> = {
     model: sandalModel,
     map: sandalMap,
     build: { scale: 0.95, hip: { y: 0.134, z: 0.62 }, reach: [0.465, 0.826], ankle: { y: 0.054, z: 0.103 }, palm: { along: 0.068, under: 0.035 }, stance: 0.134, toe: 0.43 },
+  },
+  sardaana: {
+    model: sardaanaModel,
+    map: sardaanaMap,
+    build: { scale: 0.93, hip: { y: 0.13, z: 0.61 }, reach: [0.455, 0.81], ankle: { y: 0.0525, z: 0.1 }, palm: { along: 0.066, under: 0.034 }, stance: 0.135, toe: 0.43 },
   },
 }
 
