@@ -350,9 +350,10 @@ test('справка показывается только перед самым
   await expect(page.getByRole('heading', { name: 'Как бороться' })).toBeHidden()
 })
 
-test('выбранные бойцы доходят до «против» и боя, «скоро» и закрытые не выбираются', async ({ page }) => {
+test('выбранные бойцы доходят до «против» и боя, закрытые не выбираются', async ({ page }) => {
   await button(page, 'Свободный бой').click()
-  await expect(button(page, 'Туйаара — скоро')).toBeDisabled()
+  await expect(button(page, 'Туйаара')).toBeEnabled()
+  await expect(button(page, 'Кэскил — закрыт, победи')).toBeDisabled()
   await expect(button(page, 'Дьулуур — закрыт, за кубок')).toBeDisabled()
   // Дальше — за чемпиона, открытого кубком.
   await page.evaluate(() => localStorage.setItem('mas.progress.v1', JSON.stringify({ deviceId: 'e2e', unlocked: ['dyuluur'], owner: 'e2e' })))

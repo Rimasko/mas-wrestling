@@ -24,7 +24,7 @@ export interface RosterEntry {
   build: Build
 }
 
-/** Модели есть не у всех: остальные бойцы пока «скоро». Новый боец — новая строка здесь. */
+/** Новый боец — новая строка здесь; без неё он на экранах «скоро». */
 export const ROSTER: Partial<Record<FighterId, RosterEntry>> = {
   ayaal: {
     model: ayaalModel,
