@@ -99,7 +99,8 @@ test('свёрнутая вкладка ставит паузу, время не
 test('вертикальный телефон просит повернуть и держит паузу', async ({ page }) => {
   await fight(page, 'Средний')
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.getByText('Поверните телефон')).toBeVisible()
+  // Поворот браузер сообщает между кадрами, а первый кадр боя без видеокарты рисуется до пяти секунд.
+  await expect(page.getByText('Поверните телефон')).toBeVisible({ timeout: 20_000 })
   const t = await state(page, 's.t')
   await page.waitForTimeout(500)
   expect(await state(page, 's.t')).toBe(t)
