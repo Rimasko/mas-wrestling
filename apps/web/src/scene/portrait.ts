@@ -53,6 +53,7 @@ function openStudio(): Studio {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setSize(SIZE, SIZE, false)
   renderer.outputColorSpace = SRGBColorSpace
+  renderer.setClearColor(0x000000, 0)
   const effect = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0.05, 0.07, 0.11] })
   const scene = new Scene()
   const key = new DirectionalLight('#fff4e0', 2.2)
@@ -73,6 +74,8 @@ function openStudio(): Studio {
         const distance = FRAME / 2 / Math.tan((FOV * Math.PI) / 360)
         camera.position.set(at.x + distance * 0.2, at.y, at.z + distance)
         camera.lookAt(at.x, at.y - 0.02, at.z)
+        // OutlineEffect сам холст не очищает: без этого из-под бойца видно предыдущего.
+        renderer.clear()
         effect.render(scene, camera)
         // Читать холст надо сразу: после возврата в цикл событий буфер может быть очищен.
         return renderer.domElement.toDataURL('image/png')
