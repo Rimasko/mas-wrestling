@@ -42,6 +42,7 @@ Playwright сам поднимает Vite на порту 5199, но берёт 
                                         ├→ tickBout(state, [Intent, Intent]) → BoutEvent[]
 createAi().decide(state) ───────────────┘        │
                                                  ├→ view.update / view.onEvent (Three.js)
+                                                 ├→ track.onFrame / track.onEvent (звук)
                                                  └→ снимок Game → React
 ```
 
@@ -67,7 +68,14 @@ createAi().decide(state) ───────────────┘       
 - Арены (`scene/arenas/`) реализуют `Arena`. Новую надо добавить в `ArenaId` и `ARENAS` (`types.ts`) и в `BUILD` (`index.ts`). Всё, что можно убрать в простой графике, помечай `userData.extra = true`.
 - Текстуры сначала рисуются кодом (`paint`), затем подменяются картинкой (`swapIn`): без картинки сцена должна оставаться рабочей.
 - Материалы бери из `scene/materials.ts`: `toon` — с контуром, `soft` и `flat` — фон без контура.
-- `build:single` встраивает ресурсы как `data:` URL, где `fetch` недоступен. Двоичные файлы загружай через `bytes()` из `athlete.ts`.
+- `build:single` встраивает ресурсы как `data:` URL, где `fetch` недоступен. Двоичные файлы загружай через `bytes()` из `src/bytes.ts`.
+
+### Звук
+
+- `audio/soundtrack.ts` решает, что и когда звучит, и слушает бой так же, как сцена: через `game.onEvents` и `game.onFrame`. `audio/mixer.ts` занимается только Web Audio.
+- Файлы подхватываются по имени `<id>-<дубль>.mp3`; дубли одного звука чередуются случайно. Новый `id` добавь в `SOUND_IDS`. Если файла или Web Audio нет, игра идёт молча и без ошибок.
+- Браузер даёт звук только после касания или клавиши, поэтому включать его надо прямо в обработчике события.
+- e2e подменяет в `mixer.ts` текст `files = FILES` на тестовые тоны. Меняешь эту строку — поправь и тест.
 
 ### Ввод
 
@@ -91,6 +99,7 @@ node --experimental-strip-types e2e/arenas.mts <существующая пап�
 
 - `tools/build_fighter.py` — модель из Meshy → `.glb` со скелетом и `.jpg` с цветом. Суставы берёт из `tools/fighters/<имя>.json`. Имена костей (`hips`, `upperL`, `index1R`…) использует `scene/athlete.ts`: меняй их в обоих местах.
 - `tools/arena_textures.py` — картинки арен → `.webp`.
+- `tools/sounds.py` — дубли из `docs/sounds/takes` → `assets/sound`. Выбор дублей хранится в `docs/sounds/manifest.json`, меняется командой `python tools/sounds.py pick <id> 1,3`. Нужен ffmpeg. Проверки: `python tools/test_sounds.py` и `python tools/test_fetch_sounds.py`.
 
 Команды и зависимости Python записаны в начале каждого скрипта.
 
@@ -100,3 +109,4 @@ node --experimental-strip-types e2e/arenas.mts <существующая пап�
 - Комментарии объясняют, почему сделано так, а не пересказывают код.
 - Относительные импорты пишутся с расширением: `./tuning.ts`, `./App.tsx`.
 - План прототипа и исходные ограничения — в `docs/superpowers/plans`. Числа и часть решений там стартовые; если план расходится с кодом, верен код.
+- Что делать дальше и какие решения ещё ждут автора — в `docs/plans/0-summary.md`.
