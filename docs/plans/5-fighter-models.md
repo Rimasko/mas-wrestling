@@ -163,6 +163,8 @@ uv pip install --python ~/.cache/mas-blender/bin/python bpy==5.0.1 numpy==1.26.4
 | `scale` | около 0,95 | около 0,87 |
 | дальше | `hip`, `reach`, `stance` — бёдра и таз шире, чем у Айаала | `palm`, `ankle` — кисть и стопа меньше |
 
+Там же укажи портрет `assets/portrait/<id>.webp` и сними его: `node --experimental-strip-types e2e/portraits.mts` из `apps/web`, с сервером на 5199. После каждой пересборки модели снимай заново.
+
 `toe` — угол, на который носки развёрнуты наружу на исходной модели, в радианах: измерь по линии лодыжка–носок на виде сверху.
 
 ### 5. Проверка в игре
@@ -181,7 +183,7 @@ uv pip install --python ~/.cache/mas-blender/bin/python bpy==5.0.1 numpy==1.26.4
 
 ### 6. Коммит
 
-По коммиту на бойца: `feat(web): Кэскил — модель, скелет, хват`. В git идут `tools/fighters/<id>.json`, `assets/<id>.glb`, `assets/<id>.jpg` и правки кода. Исходники Meshy из `$ART` не коммить: по 25 МБ каждый. В `main` не вливай и ничего не отправляй без просьбы человека.
+По коммиту на бойца: `feat(web): Кэскил — модель, скелет, хват`. В git идут `tools/fighters/<id>.json`, `assets/<id>.glb`, `assets/<id>.jpg`, `assets/portrait/<id>.webp` и правки кода. Исходники Meshy из `$ART` не коммить: по 25 МБ каждый. В `main` не вливай и ничего не отправляй без просьбы человека.
 
 ## Отчёт
 

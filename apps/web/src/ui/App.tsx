@@ -372,7 +372,7 @@ export function App({ game, career, account, resumed }: {
       {screen === 'bout' && !paused && <Pad game={game} />}
       {screen === 'bout' && mode === 'net' && online && !online.gone && <NetStatus state={online} />}
 
-      {inMenu && !intro && page === 'splash' && <Splash onStart={enter} />}
+      {inMenu && !intro && page === 'splash' && <Splash pair={pair} onStart={enter} />}
       {mainMenu && (
         <Menu
           onContinue={current ? () => setPage('bracket') : undefined}

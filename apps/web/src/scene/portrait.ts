@@ -4,52 +4,17 @@ import type { FighterId } from 'bout'
 import { loadFighter } from './pair.ts'
 import { release } from './release.ts'
 
-/** Сторона квадратной картинки, точки. */
-const SIZE = 192
+/** Сторона картинки, точки: на экране «против» портрет занимает до 420 точек вёрстки. */
+const SIZE = 512
 const FOV = 30
 /** Сколько метров по высоте попадает в кадр: голова и плечи. */
 const FRAME = 0.62
 
-interface Studio {
-  /** Картинка-`data:` URL или null, если у бойца нет модели. */
-  shoot(id: FighterId): Promise<string | null>
-  /** Отдаёт WebGL-контекст. */
-  close(): void
-}
-
 /**
- * Кэш поверх «студии». Снимки идут по одному через общий контекст, и он закрывается, когда очередь
- * опустела: браузер держит ограниченное число контекстов, и лишний отнял бы его у игры.
+ * Снимает портреты с 3D-моделей: `data:` URL в webp. Игра этот файл не подключает, она берёт готовые
+ * картинки из `assets/portrait`, а переснимает их `e2e/portraits.mts`.
  */
-export function createPortraits(open: () => Studio): (id: FighterId) => Promise<string | null> {
-  const cache = new Map<FighterId, Promise<string | null>>()
-  let studio: Studio | null = null
-  let queue: Promise<unknown> = Promise.resolve()
-  let waiting = 0
-  return (id) => {
-    let job = cache.get(id)
-    if (job) return job
-    waiting++
-    job = queue
-      .then(() => (studio ??= open()).shoot(id))
-      .catch((e: unknown) => {
-        // Неудачу не запоминаем: в следующий раз попробуем снова.
-        cache.delete(id)
-        console.error('Портрет не снялся', e)
-        return null
-      })
-      .finally(() => {
-        if (--waiting > 0) return
-        studio?.close()
-        studio = null
-      })
-    cache.set(id, job)
-    queue = job
-    return job
-  }
-}
-
-function openStudio(): Studio {
+export function openStudio() {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.setSize(SIZE, SIZE, false)
   renderer.outputColorSpace = SRGBColorSpace
@@ -61,10 +26,10 @@ function openStudio(): Studio {
   scene.add(new HemisphereLight('#dfe8ff', '#4a4038', 1.6), key)
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 10)
   return {
-    async shoot(id) {
+    async shoot(id: FighterId): Promise<string> {
       // Дальняя сторона — лицом к камере; поза не ставится, это кадр самой модели.
       const hero = await loadFighter(id, -1)
-      if (!hero) return null
+      if (!hero) throw new Error(`Нет модели: ${id}`)
       scene.add(hero.group)
       try {
         hero.group.updateMatrixWorld(true)
@@ -78,7 +43,7 @@ function openStudio(): Studio {
         renderer.clear()
         effect.render(scene, camera)
         // Читать холст надо сразу: после возврата в цикл событий буфер может быть очищен.
-        return renderer.domElement.toDataURL('image/png')
+        return renderer.domElement.toDataURL('image/webp', 0.9)
       } finally {
         scene.remove(hero.group)
         release(hero.group)
@@ -90,6 +55,3 @@ function openStudio(): Studio {
     },
   }
 }
-
-/** Портрет бойца — кадр его 3D-модели. */
-export const fighterPortrait = createPortraits(openStudio)

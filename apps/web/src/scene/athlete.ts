@@ -1,5 +1,5 @@
-import { Bone, Group, Matrix4, MeshToonMaterial, Quaternion, SkinnedMesh, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
-import type { Object3D, Texture } from 'three'
+import { Bone, Group, ImageLoader, Matrix4, MeshToonMaterial, Quaternion, SkinnedMesh, SRGBColorSpace, Texture, Vector3 } from 'three'
+import type { Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { bytes } from '../bytes.ts'
 import { solveTwoBone } from './ik.ts'
@@ -39,11 +39,23 @@ export interface AthleteAsset {
   map: Texture
 }
 
+const pending = new Map<string, Promise<[ArrayBuffer, HTMLImageElement]>>()
+
+/** Файлы бойца. Заставка и сцена просят их одновременно, а Safari качал бы дважды: идущая загрузка — общая. */
+export function fetchAthlete(modelUrl: string, mapUrl: string): Promise<[ArrayBuffer, HTMLImageElement]> {
+  let job = pending.get(modelUrl)
+  if (!job) {
+    job = Promise.all([bytes(modelUrl), new ImageLoader().loadAsync(mapUrl)]).finally(() => pending.delete(modelUrl))
+    pending.set(modelUrl, job)
+  }
+  return job
+}
+
 export async function loadAthlete(modelUrl: string, mapUrl: string): Promise<AthleteAsset> {
-  const [gltf, map] = await Promise.all([
-    bytes(modelUrl).then((b) => new GLTFLoader().parseAsync(b, '')),
-    new TextureLoader().loadAsync(mapUrl),
-  ])
+  const [model, image] = await fetchAthlete(modelUrl, mapUrl)
+  const gltf = await new GLTFLoader().parseAsync(model, '')
+  const map = new Texture(image)
+  map.needsUpdate = true
   map.colorSpace = SRGBColorSpace
   map.flipY = false
   return { scene: gltf.scene, map }
