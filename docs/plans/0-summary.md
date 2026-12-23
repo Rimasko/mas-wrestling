@@ -29,4 +29,4 @@
 - `2-tournament-roster.md` — турнир и бойцы.
 - `3-progress-leaderboard.md` — сохранение, очки, сервер, вход.
 - `4-online.md` — игра по сети.
-- `5-fighter-models.md` — модели Кэскила и Туйаары, инструкция для агента с Meshy.
+- `5-fighter-models.md` — 3D-модели бойцов, инструкция для агента с Meshy.
