@@ -4,6 +4,8 @@ import ayaalModel from '../assets/ayaal.glb?url'
 // Дьулуур — прежний «чемпион»: файлы не переименовываем, их пишет tools/build_fighter.py под старым именем.
 import championMap from '../assets/champion.jpg'
 import championModel from '../assets/champion.glb?url'
+import keskilMap from '../assets/keskil.jpg'
+import keskilModel from '../assets/keskil.glb?url'
 import type { Build } from './athlete.ts'
 
 export interface RosterEntry {
@@ -24,6 +26,12 @@ export const ROSTER: Partial<Record<FighterId, RosterEntry>> = {
     model: championModel,
     map: championMap,
     build: { scale: 1.02, hip: { y: 0.17, z: 0.68 }, reach: [0.52, 0.89], ankle: { y: 0.062, z: 0.108 }, palm: { along: 0.074, under: 0.042 }, stance: 0.17, toe: 0.45 },
+  },
+  // Ниже Дьулуура, но почти такой же широкий.
+  keskil: {
+    model: keskilModel,
+    map: keskilMap,
+    build: { scale: 0.95, hip: { y: 0.16, z: 0.64 }, reach: [0.49, 0.83], ankle: { y: 0.058, z: 0.103 }, palm: { along: 0.068, under: 0.039 }, stance: 0.16, toe: 0.42 },
   },
 }
 

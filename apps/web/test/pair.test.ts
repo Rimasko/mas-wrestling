@@ -1,5 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
 import { describe, expect, it, vi } from 'vitest'
+import { FIGHTER_IDS } from 'bout'
 import type { FighterId } from 'bout'
 import type { Puppet } from '../src/scene/mannequin.ts'
 import { createPair } from '../src/scene/pair.ts'
@@ -20,9 +21,8 @@ function loader() {
 }
 const tick = () => new Promise((r) => setTimeout(r))
 
-it('модели есть только у двоих', () => {
-  expect(['ayaal', 'dyuluur'].map((id) => hasModel(id as FighterId))).toEqual([true, true])
-  expect(hasModel('keskil')).toBe(false)
+it('у кого есть модели', () => {
+  expect(FIGHTER_IDS.filter(hasModel)).toEqual(['ayaal', 'dyuluur', 'keskil'])
 })
 
 describe('пара на сцене', () => {

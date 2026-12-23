@@ -52,10 +52,40 @@ const match = async (page: Page, win: boolean) => {
   await bout(page, win)
 }
 
+/** Начатый турнир с подставленным списком бойцов: так сетка не зависит от того, у кого уже есть модели. */
+const inject = async (page: Page, roster = ['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal']) => {
+  await page.evaluate((list) => localStorage.setItem('mas.progress.v1', JSON.stringify({
+    deviceId: 'e2e',
+    current: {
+      id: 'e2e', division: 'men', level: 'normal', fighter: 'ayaal', seed: 5, updatedAt: 0,
+      roster: list, matches: [], bouts: [],
+    },
+  })), roster)
+  await reload(page)
+  await enter(page)
+  await button(page, 'Продолжить турнир').click()
+}
+
+test('турнир из меню: сетка по числу бойцов с моделями, до кубка', async ({ page }) => {
+  await startTournament(page)
+  await expect(heading(page, 'Кубок · мужчины')).toBeVisible()
+  await expect(page.locator('.bracket .pair')).toHaveCount(3)
+  for (const stage of ['Полуфинал', 'Финал']) {
+    await button(page, 'На помост').click()
+    await expect(page.locator('.versus .subtitle')).toContainText(stage)
+    await expect(page.locator('.hud')).toBeVisible()
+    await match(page, true)
+    await button(page, stage === 'Финал' ? 'Награждение' : 'К сетке').click()
+  }
+  await expect(heading(page, 'Победитель кубка')).toBeVisible()
+  expect((await saved(page)).finished[0]).toMatchObject({ champion: true, size: 4 })
+})
+
 test('вызов чемпиону: от выбора бойца до награждения и таблицы', async ({ page }) => {
   await button(page, 'Турнир').click()
   await expect(button(page, 'Дьулуур — закрыт, за кубок')).toBeDisabled()
-  await button(page, 'К сетке').click()
+  await button(page, '‹ Назад').click()
+  await inject(page, ['ayaal', 'dyuluur'])
   await expect(heading(page, 'Вызов чемпиону')).toBeVisible()
   await toPlatform(page)
   await match(page, true)
@@ -68,9 +98,9 @@ test('вызов чемпиону: от выбора бойца до награ�
   await button(page, 'В таблицу').click()
   await expect(page.locator('.board tbody tr')).toHaveCount(1)
   await expect(page.locator('.board tbody tr')).toContainText('Кубок')
-  // Сетка из двоих в общие таблицы не идёт, и экран это объясняет.
+  // Сетка из двоих в общие таблицы не идёт.
   await button(page, 'Победители').click()
-  await expect(page.getByText('с сеткой от 4')).toBeVisible()
+  await expect(page.locator('.board tbody tr')).toHaveCount(0)
   await button(page, 'Женская').click()
   await expect(page.getByText('вместе с моделями')).toBeVisible()
   await button(page, '‹ Назад').click()
@@ -146,20 +176,6 @@ test('сдача в паузе проигрывает поединок, новы
   await button(page, '‹ Назад').click()
   await expect(button(page, 'Продолжить турнир')).toBeHidden()
 })
-
-/** Сетка на 8 с подставленным списком: моделей пока две, остальных играют манекены. */
-const inject = async (page: Page) => {
-  await page.evaluate(() => localStorage.setItem('mas.progress.v1', JSON.stringify({
-    deviceId: 'e2e',
-    current: {
-      id: 'e2e', division: 'men', level: 'normal', fighter: 'ayaal', seed: 5, updatedAt: 0,
-      roster: ['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal'], matches: [], bouts: [],
-    },
-  })))
-  await reload(page)
-  await enter(page)
-  await button(page, 'Продолжить турнир').click()
-}
 
 test('сетка на 8: три стадии на трёх аренах до кубка', async ({ page }) => {
   await inject(page)
