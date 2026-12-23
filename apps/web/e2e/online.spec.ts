@@ -198,6 +198,29 @@ test.describe('с сервером', () => {
     expect((await sim(guest)).score).toEqual([0, 0])
   })
 
+  test('открытая комната видна в списке, закрытая — нет, занятая пропадает', async ({ browser }) => {
+    test.setTimeout(150_000)
+    const [host, guest] = await Promise.all([player(browser, '/'), player(browser, '/')])
+    await button(guest, 'Вдвоём по сети').click()
+    await expect(guest.getByText('Пока никого.')).toBeVisible()
+    await button(host, 'Вдвоём по сети').click()
+    await button(host, 'Создать комнату').click()
+    await expect(host.getByText('Отправь ссылку другу')).toBeVisible()
+    await guest.waitForTimeout(5000)
+    await expect(guest.getByText('Пока никого.')).toBeVisible()
+
+    await button(host, 'Выйти').click()
+    await button(host, 'Открытая').click()
+    await button(host, 'Создать комнату').click()
+    await expect(host.getByText('Комната в общем списке.')).toBeVisible()
+    await button(guest, 'Играть: Айаал').click()
+    await begin(host, guest)
+
+    const third = await player(browser, '/')
+    await button(third, 'Вдвоём по сети').click()
+    await expect(third.getByText('Пока никого.')).toBeVisible()
+  })
+
   test('с задержкой 120 мс в одну сторону итог у обоих тот же', async ({ browser }) => {
     test.setTimeout(240_000)
     const { host, guest } = await lobby(browser, delayed(60))

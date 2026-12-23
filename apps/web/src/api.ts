@@ -60,6 +60,14 @@ export const logout = () => call<void>('POST', 'api/logout')
 export const sync = (request: SyncRequest) => call<SyncResponse>('POST', 'api/sync', request)
 export const googleLogin = (credential: string) => call<void>('POST', 'api/auth/google', { credential, consent: true })
 export const devLogin = (subject: string) => call<void>('POST', 'api/auth/dev', { subject, consent: true })
-export const createRoom = async () => (await call<{ room: string }>('POST', 'api/rooms')).room
+export interface OpenRoom {
+  room: string
+  fighter: FighterId
+  /** Сколько секунд ждёт соперника. */
+  waiting: number
+}
+export const createRoom = async (open: boolean) => (await call<{ room: string }>('POST', 'api/rooms', { public: open })).room
+/** Открытые комнаты той же сборки: с другой бой не сойдётся. */
+export const openRooms = async () => (await call<{ rooms: OpenRoom[] }>('GET', `api/rooms?version=${__MAS_VERSION__}`)).rooms
 export const leaderboard = async (board: 'best' | 'winners', division: Division) =>
   (await call<{ rows: LeaderRow[] }>('GET', `api/leaderboard?board=${board}&division=${division}`)).rows

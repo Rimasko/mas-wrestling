@@ -184,8 +184,12 @@ func TestClientIP(t *testing.T) {
 
 func TestRoomLimit(t *testing.T) {
 	s := newSite(t, nil)
-	for range 10 {
-		s.want(201, "POST", "/api/rooms", "")
+	s.want(400, "POST", "/api/rooms", `{"public":"да"}`)
+	if got := s.want(200, "GET", "/api/rooms?version=v1", ""); len(got["rooms"].([]any)) != 0 {
+		t.Fatal(got)
+	}
+	for range 9 {
+		s.want(201, "POST", "/api/rooms", `{"public":true}`)
 	}
 	s.want(429, "POST", "/api/rooms", "")
 }

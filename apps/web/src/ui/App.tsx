@@ -16,7 +16,7 @@ import type { Quality } from '../scene/view.ts'
 import { Hud } from './Hud.tsx'
 import { NetStatus } from './NetStatus.tsx'
 import { Pad } from './Pad.tsx'
-import { helpSeen, save, savedArena, savedLevel, savedPair, savedQuality, savedSound } from './prefs.ts'
+import { helpSeen, save, savedArena, savedLevel, savedOpen, savedPair, savedQuality, savedSound } from './prefs.ts'
 import { access } from './roster.ts'
 import { AccountBox } from './screens/AccountBox.tsx'
 import { Award } from './screens/Award.tsx'
@@ -87,6 +87,9 @@ export function App({ game, career, account, resumed }: {
   const [invite, setInvite] = useState<Invite | null>(() => parseRoomHash(location.hash))
   const [room, setRoom] = useState(resumed)
   const online = useSyncExternalStore(room?.subscribe ?? NO_ROOM, () => room?.getSnapshot() ?? null)
+  const [openRoom, setOpenRoom] = useState(savedOpen)
+  /** Код своей открытой комнаты. */
+  const [hosted, setHosted] = useState<string | null>(null)
   const [roomError, setRoomError] = useState<string | null>(null)
   const [entering, setEntering] = useState(false)
   /** Откуда пришли на вход и «что мы храним» — туда и возвращаемся. */
@@ -123,26 +126,29 @@ export function App({ game, career, account, resumed }: {
     setInvite(target)
     setRoom(connectRoom(game, target.room, fighter))
   }
-  const enterRoom = async (fighter: FighterId) => {
+  const enterRoom = async (fighter: FighterId, target = invite) => {
     setRoomError(null)
-    if (invite) return joinRoom(invite, fighter)
+    if (target) return joinRoom(target, fighter)
     setEntering(true)
     try {
-      joinRoom({ room: await createRoom(), division: FIGHTERS[fighter].division }, fighter)
+      const code = await createRoom(openRoom)
+      setHosted(openRoom ? code : null)
+      joinRoom({ room: code, division: FIGHTERS[fighter].division }, fighter)
     } catch (error) {
       setRoomError(error instanceof ApiError ? error.code : 'lost')
     }
     setEntering(false)
   }
-  /** Из комнаты или сетевого боя в меню. */
-  const leaveRoom = () => {
+  const chooseOpen = (open: boolean) => { setOpenRoom(open); save('room', open ? 'open' : 'link') }
+  /** Из комнаты или сетевого боя в меню или к списку комнат. */
+  const leaveRoom = (to: Page = 'menu') => {
     if (game.getSnapshot().screen !== 'menu') game.toMenu()
     room?.leave()
     setRoom(null)
     setInvite(null)
     setRoomError(null)
     clearHash()
-    setPage('menu')
+    setPage(to)
   }
   // Отказ по группе или занятой комнате не должен запирать: возвращаемся к выбору бойца.
   useEffect(() => {
@@ -315,7 +321,7 @@ export function App({ game, career, account, resumed }: {
   }
 
   const askLeave = () => setQuestion({
-    title: 'Выйти из боя?', yes: 'Выйти', text: 'Паузы в сетевом бою нет. Соперник останется один.', action: leaveRoom,
+    title: 'Выйти из боя?', yes: 'Выйти', text: 'Паузы в сетевом бою нет. Соперник останется один.', action: () => leaveRoom(),
   })
 
   const netResult = () => {
@@ -327,7 +333,7 @@ export function App({ game, career, account, resumed }: {
       <Result
         match={match} bout={bout} fighters={fighters} notes={notes}
         nextLabel={online?.wantsNext ? 'Ждём соперника…' : match.over ? 'Реванш' : 'Дальше'}
-        onNext={gone || online?.lost ? undefined : () => game.nextBout()} onMenu={leaveRoom}
+        onNext={gone || online?.lost ? undefined : () => game.nextBout()} onMenu={() => leaveRoom()}
       />
     )
   }
@@ -378,13 +384,14 @@ export function App({ game, career, account, resumed }: {
       {inMenu && !intro && page === 'settings' && <Settings {...settings} account={accountBox} onErase={erase} onBack={() => setPage('menu')} />}
       {inMenu && !intro && page === 'online' && (room && online ? (
         <OnlineRoomScreen
-          link={location.origin + location.pathname + roomHash(invite!)} state={online}
-          onReady={() => room.ready()} onLeave={leaveRoom}
+          link={location.origin + location.pathname + roomHash(invite!)} state={online} open={hosted === invite!.room}
+          onReady={() => room.ready()} onLeave={() => leaveRoom('online')}
         />
       ) : (
         <OnlineSelect
           key={invite?.room ?? ''} invite={invite} preferred={pair[0]} unlocked={unlocked} beaten={beaten} error={roomError} busy={entering}
-          onStart={(fighter) => void enterRoom(fighter)} onBack={leaveRoom}
+          open={openRoom} setOpen={chooseOpen}
+          onStart={(fighter, target) => void enterRoom(fighter, target)} onBack={() => leaveRoom()}
         />
       ))}
       {inMenu && !intro && page === 'login' && config && (
@@ -445,7 +452,7 @@ export function App({ game, career, account, resumed }: {
         <div className="sheet solid">
           <h2>Нет связи</h2>
           <p className="lead">{errorText(online.error)}</p>
-          <button className="btn primary" autoFocus onClick={leaveRoom}>В меню</button>
+          <button className="btn primary" autoFocus onClick={() => leaveRoom()}>В меню</button>
         </div>
       )}
       {question && <Confirm question={question} onClose={() => setQuestion(null)} />}

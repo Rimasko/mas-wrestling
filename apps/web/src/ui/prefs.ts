@@ -18,6 +18,8 @@ export const savedArena = (): ArenaId => ARENAS.find(([a]) => a === read('arena'
 export const savedLevel = (): Level => LEVEL_NAMES.find(([l]) => l === read('level'))?.[0] ?? 'easy'
 export const savedQuality = (): Quality => (read('quality') === 'low' ? 'low' : 'high')
 export const savedSound = (): boolean => read('sound') !== 'off'
+/** Новая комната видна всем в списке. Сначала закрытая: чужих приглашают только осознанно. */
+export const savedOpen = (): boolean => read('room') === 'open'
 /** Справку по управлению уже показали перед самым первым боем. */
 export const helpSeen = (): boolean => read('help') !== null
 

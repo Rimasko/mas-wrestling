@@ -3,11 +3,13 @@
 package rooms
 
 import (
+	"cmp"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/binary"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +48,7 @@ type room struct {
 	code    string
 	addr    string // кто создал: только для предела на адрес
 	used    bool   // хоть кто-то вошёл
+	public  bool   // видна в списке, пока ждёт соперника
 	created time.Time
 	empty   time.Time // с какого момента никого нет на связи
 	version string
@@ -76,8 +79,8 @@ func token() string {
 	return strings.ToLower(base32.StdEncoding.EncodeToString(b))
 }
 
-// Create заводит пустую комнату и возвращает её код.
-func (h *Hub) Create(addr string) (string, error) {
+// Create заводит пустую комнату и возвращает её код. Открытая попадает в List.
+func (h *Hub) Create(addr string, public bool) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.rooms) >= h.opts.MaxRooms {
@@ -94,8 +97,37 @@ func (h *Hub) Create(addr string) (string, error) {
 	}
 	code := token()
 	now := time.Now()
-	h.rooms[code] = &room{code: code, addr: addr, created: now, empty: now}
+	h.rooms[code] = &room{code: code, addr: addr, public: public, created: now, empty: now}
 	return code, nil
+}
+
+// Open — открытая комната, где один игрок на связи ждёт соперника.
+type Open struct {
+	Room    string `json:"room"`
+	Fighter string `json:"fighter"`
+	Waiting int    `json:"waiting"` // секунд с создания
+}
+
+const maxList = 50
+
+// List — открытые комнаты той же версии игры, дольше ждущие первыми.
+func (h *Hub) List(version string) []Open {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := []Open{}
+	for _, r := range h.rooms {
+		if !r.public || r.started || r.version != version {
+			continue
+		}
+		for _, p := range r.players {
+			if p != nil && p.client != nil {
+				out = append(out, Open{Room: r.code, Fighter: p.fighter, Waiting: int(time.Since(r.created).Seconds())})
+				break
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b Open) int { return cmp.Or(b.Waiting-a.Waiting, strings.Compare(a.Room, b.Room)) })
+	return out[:min(len(out), maxList)]
 }
 
 // Close рвёт все соединения: для остановки сервера.

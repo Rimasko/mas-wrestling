@@ -73,6 +73,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/sync", s.sync)
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/rooms", s.limited("rooms", 10, s.createRoom))
+	mux.HandleFunc("GET /api/rooms", s.limited("list", 60, s.listRooms))
 	s.authRoutes(mux)
 	mux.HandleFunc("GET /ws/room", s.limited("ws", 60, s.hub.ServeHTTP))
 	if s.cfg.Echo {
@@ -346,10 +347,21 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createRoom(w http.ResponseWriter, r *http.Request) {
-	code, err := s.hub.Create(clientIP(r, s.cfg.TrustProxy))
+	var q struct {
+		Public bool `json:"public"`
+	}
+	// Без тела комната закрытая.
+	if r.ContentLength != 0 && !decode(w, r, &q) {
+		return
+	}
+	code, err := s.hub.Create(clientIP(r, s.cfg.TrustProxy), q.Public)
 	if err != nil {
 		fail(w, http.StatusServiceUnavailable, "busy")
 		return
 	}
 	reply(w, http.StatusCreated, map[string]string{"room": code})
+}
+
+func (s *Server) listRooms(w http.ResponseWriter, r *http.Request) {
+	reply(w, http.StatusOK, map[string]any{"rooms": s.hub.List(r.URL.Query().Get("version"))})
 }

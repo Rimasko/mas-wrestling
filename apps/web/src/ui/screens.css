@@ -196,6 +196,15 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 /* Сеть и аккаунт. */
 .sheet.online, .sheet.login { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 .online .content { gap: 6px; }
+.lounge { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: stretch; }
+.rooms { display: flex; flex-direction: column; gap: 2px; width: 250px; line-height: 1.2; }
+.rooms small { font-size: 12px; color: var(--rime); }
+/* Высота от сетки бойцов: длинный список прокручивается, а не раздвигает экран. */
+.rooms ul, .rooms p { flex: 1 1 0; min-height: 110px; margin: 0; padding: 6px; overflow-y: auto; background: var(--panel); clip-path: var(--cut); list-style: none; font-size: 14px; }
+.rooms p { display: grid; place-items: center; color: var(--rime); text-wrap: balance; }
+.rooms li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0; text-align: left; }
+.rooms li span { color: var(--rime); } .rooms li b { display: block; color: var(--snow); }
+.create { align-items: center; }
 .invite { display: flex; gap: 8px; width: min(100%, 620px); }
 .invite input { flex: 1; min-width: 0; min-height: 48px; padding: 0 10px; border: 0; background: var(--panel); color: var(--snow); font: inherit; clip-path: var(--cut); user-select: text; -webkit-user-select: text; }
 .online .picker .middle { min-width: 220px; }
