@@ -37,11 +37,13 @@ function Panel({ side, name, wins }: { side: Side; name: string; wins: number })
   )
 }
 
-export function Hud({ game, match, bout, fighters }: {
+export function Hud({ game, match, bout, fighters, onExit }: {
   game: Game
   match: MatchState
   bout: BoutState
   fighters: readonly [FighterId, FighterId]
+  /** В сети паузы нет: вместо неё кнопка выхода. */
+  onExit?: () => void
 }) {
   const [me, opp] = fighters
   const root = useRef<HTMLDivElement>(null)
@@ -119,7 +121,7 @@ export function Hud({ game, match, bout, fighters }: {
         <div className="mas" aria-hidden="true">
           <div className="marker" />
         </div>
-        <button className="pause" {...tap(() => game.pause())} aria-label="Пауза">II</button>
+        <button className="pause" {...tap(onExit ?? (() => game.pause()))} aria-label={onExit ? 'Выйти из боя' : 'Пауза'}>{onExit ? '✕' : 'II'}</button>
       </div>
       <Panel side={1} name={FIGHTERS[opp].name} wins={match.score[1]} />
       <div className="pops side0" />

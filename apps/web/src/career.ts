@@ -1,9 +1,9 @@
 import { FIGHTER_IDS, FIGHTERS } from 'bout'
 import type { BoutState, FighterId, Level } from 'bout'
 import {
-  loadProgress, newProgress, nextBout, recordTournamentBout, saveProgress, STAGES, startTournament,
+  applySync, loadProgress, newProgress, nextBout, recordTournamentBout, saveProgress, STAGES, startTournament,
 } from 'tournament'
-import type { BoutOutcome, BoutRecord, CurrentTournament, KeyValue, Progress } from 'tournament'
+import type { BoutOutcome, BoutRecord, CurrentTournament, KeyValue, Progress, SyncResponse } from 'tournament'
 import type { Fight } from './game.ts'
 import { hasModel } from './scene/roster.ts'
 
@@ -112,6 +112,11 @@ export class Career {
     while (this.state.progress.current?.id === start.id && this.state.progress.current.matches.length === before) {
       this.write(FORFEIT, false)
     }
+  }
+
+  /** Слияние с ответом сервера после переноса в аккаунт. */
+  merge(response: SyncResponse, accountId: string): void {
+    this.set({ ...this.state, progress: applySync(this.state.progress, response, accountId) })
   }
 
   /** «Стереть прогресс»: всё, кроме настроек. */

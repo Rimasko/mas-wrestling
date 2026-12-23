@@ -21,6 +21,8 @@ const (
 var (
 	idPattern     = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	reasonPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{0,32}$`)
+	// Клиент нумерует поединки внутри турнира как «<id турнира>:<номер>».
+	matchPattern = regexp.MustCompile(`^[A-Za-z0-9_:-]{1,72}$`)
 )
 
 func within[T int | int64 | float64](v, hi T) bool { return v >= 0 && v <= hi }
@@ -32,7 +34,7 @@ func validTournament(t store.Tournament) bool {
 		return false
 	}
 	for _, m := range t.Matches {
-		if !idPattern.MatchString(m.ID) || game.Fighters[m.Opponent] != t.Division || !within(m.Stage, 8) ||
+		if !matchPattern.MatchString(m.ID) || game.Fighters[m.Opponent] != t.Division || !within(m.Stage, 8) ||
 			!within(m.Wins, maxBouts) || !within(m.Losses, maxBouts) || !within(m.Score, 2000) || len(m.Bouts) > maxBouts {
 			return false
 		}

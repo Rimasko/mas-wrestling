@@ -10,7 +10,8 @@ export function Result({ match, bout, fighters, notes = [], nextLabel = match.ov
   /** Турнирные строки: очки, открытый боец, переигровка. */
   notes?: string[]
   nextLabel?: string
-  onNext: () => void
+  /** Без обработчика кнопки нет: соперник вышел, реванша не будет. */
+  onNext?: () => void
   /** Без обработчика кнопки нет: перед награждением уходить некуда. */
   onMenu?: () => void
 }) {
@@ -27,7 +28,7 @@ export function Result({ match, bout, fighters, notes = [], nextLabel = match.ov
       <p className="lead">{text}</p>
       {notes.map((note) => <p key={note} className="note">{note}</p>)}
       <div className="row">
-        <button className="btn primary" autoFocus {...tap(onNext)}>{nextLabel}</button>
+        {onNext && <button className="btn primary" autoFocus {...tap(onNext)}>{nextLabel}</button>}
         {onMenu && <button className="btn" {...tap(onMenu)}>Меню</button>}
       </div>
     </div>

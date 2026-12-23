@@ -39,12 +39,17 @@ export interface NextMessage {
   state?: MatchSnapshot
 }
 
+/** Нажал «Готов» в комнате. Схватки ещё нет, поэтому без номера. */
+export interface ReadyMessage {
+  t: 'ready'
+}
+
 export interface PingMessage {
   t: 'ping' | 'pong'
   id: number
 }
 
-export type PeerMessage = InMessage | HashMessage | NextMessage
+export type PeerMessage = InMessage | HashMessage | NextMessage | ReadyMessage
 
 export type ServerMessage =
   | { t: 'joined'; side: Side; secret: string; seed?: number; fighters?: [FighterId, FighterId] }
@@ -90,6 +95,8 @@ export function parseMessage(text: unknown): Incoming | null {
       }
       return out
     }
+    case 'ready':
+      return { t: 'ready' }
     case 'ping':
     case 'pong':
       return int(m.id, Number.MAX_SAFE_INTEGER) ? { t: m.t, id: m.id } : null

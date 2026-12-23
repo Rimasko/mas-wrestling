@@ -85,7 +85,7 @@ func (s *site) want(status int, method, path, body string, header ...string) map
 }
 
 const tournament = `{"id":"t1","division":"men","size":8,"level":"normal","fighter":"ayaal","champion":true,"replayUsed":false,"score":1404,"finishedAt":1798000000,
-"matches":[{"id":"m1","stage":1,"opponent":"aisen","won":true,"wins":2,"losses":0,"score":346,"bouts":[{"winner":0,"reason":"pulled","seconds":17.5},{"winner":null,"reason":"time","seconds":60}]}]}`
+"matches":[{"id":"t1:1","stage":1,"opponent":"aisen","won":true,"wins":2,"losses":0,"score":346,"bouts":[{"winner":0,"reason":"pulled","seconds":17.5},{"winner":null,"reason":"time","seconds":60}]}]}`
 
 func TestAccountAndSync(t *testing.T) {
 	s := newSite(t, nil)

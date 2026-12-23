@@ -127,6 +127,8 @@ export function createOnlineMatch(o: OnlineMatchOptions) {
 
   return {
     receive(m: PeerMessage): void {
+      // Готовность — дело комнаты: повтор, дошедший уже в бою, ничего не значит.
+      if (m.t === 'ready') return
       if (m.t === 'next') return onNext(m)
       // Соперник уже играет следующую схватку — значит, готов, даже если его `next` потерялся.
       if (m.bout === bout + 1 && recorded && !forfeited) {

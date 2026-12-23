@@ -2,17 +2,23 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FIGHTER_IDS, FIGHTERS } from 'bout'
 import type { FighterId, Level } from 'bout'
 import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES } from 'tournament'
+import type { Account } from '../account.ts'
+import { ApiError, createRoom } from '../api.ts'
 import type { Career } from '../career.ts'
 import type { Fight, Game } from '../game.ts'
 import { bindKeyboard } from '../input/keyboard.ts'
+import { connectRoom, parseRoomHash, roomHash } from '../net/online.ts'
+import type { Invite, OnlineRoom } from '../net/online.ts'
 import { ARENAS } from '../scene/arenas/index.ts'
 import type { ArenaId } from '../scene/arenas/index.ts'
 import { hasModel } from '../scene/roster.ts'
 import type { Quality } from '../scene/view.ts'
 import { Hud } from './Hud.tsx'
+import { NetStatus } from './NetStatus.tsx'
 import { Pad } from './Pad.tsx'
 import { helpSeen, save, savedArena, savedLevel, savedPair, savedQuality, savedSound } from './prefs.ts'
 import { access } from './roster.ts'
+import { AccountBox } from './screens/AccountBox.tsx'
 import { Award } from './screens/Award.tsx'
 import { Board } from './screens/Board.tsx'
 import type { BoardTab } from './screens/Board.tsx'
@@ -20,8 +26,11 @@ import { Bracket } from './screens/Bracket.tsx'
 import { Confirm } from './screens/Confirm.tsx'
 import type { Question } from './screens/Confirm.tsx'
 import { Help } from './screens/Help.tsx'
+import { Login } from './screens/Login.tsx'
 import { Menu } from './screens/Menu.tsx'
+import { errorText, OnlineRoomScreen, OnlineSelect } from './screens/Online.tsx'
 import { Pause } from './screens/Pause.tsx'
+import { Privacy } from './screens/Privacy.tsx'
 import { Result } from './screens/Result.tsx'
 import { Select } from './screens/Select.tsx'
 import { Settings } from './screens/Settings.tsx'
@@ -33,9 +42,12 @@ import { useInterrupts } from './useInterrupts.ts'
 import { useStage } from './useStage.ts'
 
 /** Страницы меню; бой, пауза и итог идут от состояния игры. */
-type Page = 'splash' | 'menu' | 'settings' | 'select' | 'tournament' | 'bracket' | 'award' | 'board'
+type Page = 'splash' | 'menu' | 'settings' | 'select' | 'tournament' | 'bracket' | 'award' | 'board' | 'online' | 'login' | 'privacy'
 
 const WITH_MODEL = FIGHTER_IDS.filter(hasModel)
+
+/** Без комнаты подписываться не на что. */
+const NO_ROOM = () => () => {}
 
 /** Что стоит между меню и боем: справка перед самым первым боем, потом «против». */
 interface Intro {
@@ -44,10 +56,16 @@ interface Intro {
   subtitle: string
 }
 
-export function App({ game, career }: { game: Game; career: Career }) {
+export function App({ game, career, account, resumed }: {
+  game: Game
+  career: Career
+  account: Account
+  /** Комната, в которую вернулись после перезагрузки: заставку пропускаем. */
+  resumed: OnlineRoom | null
+}) {
   const { screen, paused, mode, match, bout, fighters, arena: fightArena } = useSyncExternalStore(game.subscribe, game.getSnapshot)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [page, setPage] = useState<Page>('splash')
+  const [page, setPage] = useState<Page>(resumed ? 'online' : 'splash')
   const [intro, setIntro] = useState<Intro | null>(null)
   const [pauseSettings, setPauseSettings] = useState(false)
   const [arena, setArena] = useState(savedArena)
@@ -62,6 +80,15 @@ export function App({ game, career }: { game: Game; career: Career }) {
   const [quality, setQuality] = useState(savedQuality)
   const [sound, setSound] = useState(savedSound)
   const { portrait, held } = useInterrupts(game)
+  const { config, me, notice: accountNotice } = useSyncExternalStore(account.subscribe, account.getSnapshot)
+  const [invite, setInvite] = useState<Invite | null>(() => parseRoomHash(location.hash))
+  const [room, setRoom] = useState(resumed)
+  const online = useSyncExternalStore(room?.subscribe ?? NO_ROOM, () => room?.getSnapshot() ?? null)
+  const [roomError, setRoomError] = useState<string | null>(null)
+  const [entering, setEntering] = useState(false)
+  /** Откуда пришли на вход и «что мы храним» — туда и возвращаемся. */
+  const [back, setBack] = useState<Page>('menu')
+  const loginDeclined = useRef(false)
   const inMenu = screen === 'menu'
   // Арену поединка задаёт турнир или комната; в меню и свободном бою — выбранная игроком.
   // В меню на площадке стоит выбранная пара, в бою — та, что борется.
@@ -75,6 +102,59 @@ export function App({ game, career }: { game: Game; career: Career }) {
 
   useEffect(() => bindKeyboard(window, game.input), [game])
   useEffect(() => { if (!paused) setPauseSettings(false) }, [paused])
+  // Перенос прогресса: после входа, при запуске и после каждого законченного турнира.
+  useEffect(() => { if (me) void account.sync() }, [me?.id, progress.finished.length])
+  // Есть ли что сохранить в общей таблице и чем войти.
+  const canSave = Boolean(config?.providers.length) && !me && progress.finished.length > 0
+
+  const clearHash = () => history.replaceState(null, '', location.pathname + location.search)
+  const joinRoom = (target: Invite, fighter: FighterId) => {
+    history.replaceState(null, '', roomHash(target))
+    setInvite(target)
+    setRoom(connectRoom(game, target.room, fighter))
+  }
+  const enterRoom = async (fighter: FighterId) => {
+    setRoomError(null)
+    if (invite) return joinRoom(invite, fighter)
+    setEntering(true)
+    try {
+      joinRoom({ room: await createRoom(), division: FIGHTERS[fighter].division }, fighter)
+    } catch (error) {
+      setRoomError(error instanceof ApiError ? error.code : 'lost')
+    }
+    setEntering(false)
+  }
+  /** Из комнаты или сетевого боя в меню. */
+  const leaveRoom = () => {
+    if (game.getSnapshot().screen !== 'menu') game.toMenu()
+    room?.leave()
+    setRoom(null)
+    setInvite(null)
+    setRoomError(null)
+    clearHash()
+    setPage('menu')
+  }
+  // Отказ по группе или занятой комнате не должен запирать: возвращаемся к выбору бойца.
+  useEffect(() => {
+    if (online?.error !== 'fighter' || !room) return
+    room.leave()
+    setRoom(null)
+    setRoomError('fighter')
+  }, [online?.error])
+
+  // Открыли ссылку или вставили её в эту же вкладку.
+  useEffect(() => {
+    const follow = () => {
+      const next = parseRoomHash(location.hash)
+      if (!next || game.getSnapshot().screen !== 'menu') return
+      setInvite(next)
+      setPage((p) => (p === 'splash' ? p : 'online'))
+    }
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [game])
+  const enter = () => setPage(invite ? 'online' : 'menu')
+  if (import.meta.env.DEV) Object.assign((window as unknown as { __mas: object }).__mas ?? {}, { room: () => room })
 
   const chooseArena = (id: ArenaId) => { setArena(id); save('arena', id) }
   const chooseLevel = (id: Level) => { setLevel(id); save('level', id) }
@@ -90,6 +170,29 @@ export function App({ game, career }: { game: Game; career: Career }) {
     save('sound', sound ? 'off' : 'on')
   }
   const settings = { quality, toggleQuality, sound, toggleSound }
+  const open = (to: 'login' | 'privacy') => {
+    setBack(page === 'privacy' ? back : page)
+    setPage(to)
+  }
+  const accountBox = config && (
+    <>
+      {me && (
+        <AccountBox
+          me={me} onRename={(name) => account.rename(name)} onLogout={() => void account.logout()}
+          onRemove={() => setQuestion({
+            title: 'Удалить аккаунт?', yes: 'Удалить',
+            text: 'Имя, результаты в общей таблице и сохранённый на сервере прогресс исчезнут. Вернуть их нельзя.',
+            action: () => void account.remove(),
+          })}
+        />
+      )}
+      {accountNotice && <p className="note" role="status">{accountNotice}</p>}
+      <div className="row">
+        {canSave && <button className="btn" onClick={() => open('login')}>Войти</button>}
+        <button className="btn" onClick={() => open('privacy')}>Что мы храним</button>
+      </div>
+    </>
+  )
 
   /** Начать поединок: свободный бой и турнир идут через справку и «против». */
   const start = (fight: Fight, title = fight.stage ? STAGE_NAMES[fight.stage] : 'Свободный бой') => {
@@ -138,7 +241,14 @@ export function App({ game, career }: { game: Game; career: Career }) {
   })
   const showBoard = (tab: BoardTab) => { setBoardTab(tab); setPage('board') }
   // Малая сетка в общие таблицы не идёт, поэтому после неё открываем «Мои».
-  const toBoard = () => showBoard(finished && finished.size < 4 ? 'mine' : 'best')
+  const toBoard = () => {
+    const tab = finished && finished.size < 4 ? 'mine' : 'best'
+    if (!canSave || loginDeclined.current) return showBoard(tab)
+    // Один раз за визит предлагаем сохранить результат, дальше — только по кнопке.
+    setBoardTab(tab)
+    setBack('board')
+    setPage('login')
+  }
 
   const bracketScreen = () => {
     if (current) {
@@ -192,16 +302,35 @@ export function App({ game, career }: { game: Game; career: Career }) {
     )
   }
 
+  const askLeave = () => setQuestion({
+    title: 'Выйти из боя?', yes: 'Выйти', text: 'Паузы в сетевом бою нет. Соперник останется один.', action: leaveRoom,
+  })
+
+  const netResult = () => {
+    const gone = online?.gone ?? false
+    const notes = gone ? ['Соперник вышел из игры.'] : online && !online.peerOnline ? ['Соперник не на связи.'] : []
+    return (
+      <Result
+        match={match} bout={bout} fighters={fighters} notes={notes}
+        nextLabel={online?.wantsNext ? 'Ждём соперника…' : match.over ? 'Реванш' : 'Дальше'}
+        onNext={gone ? undefined : () => game.nextBout()} onMenu={leaveRoom}
+      />
+    )
+  }
+
   // Escape: шаг назад в меню, в бою — пауза и обратно.
   const escape = useRef(() => {})
   escape.current = () => {
     if (question) setQuestion(null)
     else if (screen === 'bout') {
-      if (pauseSettings) setPauseSettings(false)
+      if (mode === 'net') askLeave()
+      else if (pauseSettings) setPauseSettings(false)
       else if (paused) game.resume()
       else game.pause()
     } else if (inMenu) {
       if (intro) setIntro(null)
+      else if (page === 'online') leaveRoom()
+      else if (page === 'login' || page === 'privacy') setPage(back)
       else if (page !== 'splash') setPage('menu')
     }
   }
@@ -215,10 +344,11 @@ export function App({ game, career }: { game: Game; career: Career }) {
   return (
     <main className={mainMenu ? 'at-menu' : ''} data-quality={quality}>
       <canvas ref={canvas} />
-      {!inMenu && <Hud game={game} match={match} bout={bout} fighters={fighters} />}
+      {!inMenu && <Hud game={game} match={match} bout={bout} fighters={fighters} onExit={mode === 'net' ? askLeave : undefined} />}
       {screen === 'bout' && !paused && <Pad game={game} />}
+      {screen === 'bout' && mode === 'net' && online && !online.gone && <NetStatus state={online} />}
 
-      {inMenu && !intro && page === 'splash' && <Splash onStart={() => setPage('menu')} />}
+      {inMenu && !intro && page === 'splash' && <Splash onStart={enter} />}
       {mainMenu && (
         <Menu
           onContinue={current ? () => setPage('bracket') : undefined}
@@ -226,11 +356,34 @@ export function App({ game, career }: { game: Game; career: Career }) {
           onFree={() => setPage('select')}
           onLeaderboard={() => showBoard('winners')}
           onSettings={() => setPage('settings')}
+          onOnline={config ? () => setPage('online') : undefined}
+          onLogin={canSave ? () => open('login') : undefined}
           notice={!interrupted ? undefined
             : current ? 'Прерванная схватка засчитана как проигранная.' : 'Турнир окончен: прерванная схватка засчитана как проигранная.'}
         />
       )}
-      {inMenu && !intro && page === 'settings' && <Settings {...settings} onErase={erase} onBack={() => setPage('menu')} />}
+      {inMenu && !intro && page === 'settings' && <Settings {...settings} account={accountBox} onErase={erase} onBack={() => setPage('menu')} />}
+      {inMenu && !intro && page === 'online' && (room && online ? (
+        <OnlineRoomScreen
+          link={location.origin + location.pathname + roomHash(invite!)} state={online}
+          onReady={() => room.ready()} onLeave={leaveRoom}
+        />
+      ) : (
+        <OnlineSelect
+          key={invite?.room ?? ''} invite={invite} preferred={pair[0]} unlocked={unlocked} error={roomError} busy={entering}
+          onStart={(fighter) => void enterRoom(fighter)} onBack={leaveRoom}
+        />
+      ))}
+      {inMenu && !intro && page === 'login' && config && (
+        <Login
+          config={config} notice={accountNotice}
+          onGoogle={(c) => void account.googleLogin(c).then(() => setPage(back))}
+          onDev={() => void account.devLogin().then(() => setPage(back))}
+          onPrivacy={() => setPage('privacy')}
+          onSkip={() => { loginDeclined.current = true; setPage(back) }}
+        />
+      )}
+      {inMenu && !intro && page === 'privacy' && <Privacy onBack={() => setPage(canSave && back !== 'settings' ? 'login' : back)} />}
       {inMenu && !intro && page === 'tournament' && (
         <TournamentSelect
           preferred={pair[0]} unlocked={unlocked} level={level} setLevel={chooseLevel}
@@ -246,7 +399,10 @@ export function App({ game, career }: { game: Game; career: Career }) {
         />
       )}
       {inMenu && !intro && page === 'board' && (
-        <Board progress={progress} available={WITH_MODEL} initial={boardTab} onBack={() => setPage('menu')} />
+        <Board
+          progress={progress} available={WITH_MODEL} initial={boardTab} online={config !== null}
+          nickname={me?.nickname ?? 'Ты'} onLogin={canSave ? () => open('login') : undefined} onBack={() => setPage('menu')}
+        />
       )}
       {inMenu && !intro && page === 'select' && (
         <Select
@@ -261,7 +417,7 @@ export function App({ game, career }: { game: Game; career: Career }) {
         <Versus pair={intro.fight.fighters} subtitle={intro.subtitle} held={held} onDone={() => launch(intro.fight)} />
       )}
 
-      {screen === 'result' && (mode === 'tournament' ? tournamentResult() : (
+      {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? tournamentResult() : (
         <Result match={match} bout={bout} fighters={fighters} onNext={() => game.nextBout()} onMenu={() => game.toMenu()} />
       ))}
       {paused && !pauseSettings && (
@@ -272,6 +428,13 @@ export function App({ game, career }: { game: Game; career: Career }) {
       )}
       {paused && pauseSettings && <Settings {...settings} onBack={() => setPauseSettings(false)} />}
 
+      {!inMenu && online?.error && (
+        <div className="sheet solid">
+          <h2>Нет связи</h2>
+          <p className="lead">{errorText(online.error)}</p>
+          <button className="btn primary" autoFocus onClick={leaveRoom}>В меню</button>
+        </div>
+      )}
       {question && <Confirm question={question} onClose={() => setQuestion(null)} />}
 
       {portrait && <div className="sheet solid"><h2>Поверните телефон</h2><p className="lead">Игра идёт горизонтально.</p></div>}

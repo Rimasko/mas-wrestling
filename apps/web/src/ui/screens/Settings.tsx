@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Quality } from '../../scene/view.ts'
 import { tap } from '../tap.ts'
 import { Controls } from './Controls.tsx'
@@ -10,11 +11,13 @@ export interface SettingsProps {
   toggleSound: () => void
   /** Нет в паузе: стирать прогресс посреди поединка нечем оправдать. */
   onErase?: () => void
+  /** Аккаунт и «что мы храним» — только при доступном сервере. */
+  account?: ReactNode
   onBack: () => void
 }
 
 // Музыки в игре нет, поэтому и переключателя нет.
-export function Settings({ quality, toggleQuality, sound, toggleSound, onErase, onBack }: SettingsProps) {
+export function Settings({ quality, toggleQuality, sound, toggleSound, onErase, account, onBack }: SettingsProps) {
   return (
     <Screen name="settings" title="Настройки" onBack={onBack}>
       <div className="row">
@@ -23,6 +26,7 @@ export function Settings({ quality, toggleQuality, sound, toggleSound, onErase, 
         <button className="btn" {...tap(toggleSound)}>Звук: {sound ? 'включён' : 'выключен'}</button>
         {onErase && <button className="btn" onClick={onErase}>Стереть прогресс</button>}
       </div>
+      {account}
       <h3>Управление</h3>
       <Controls />
     </Screen>
