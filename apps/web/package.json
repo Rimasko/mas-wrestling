@@ -11,10 +11,26 @@
     "typecheck": "tsc -p .",
     "e2e": "playwright test"
   },
-  "dependencies": { "bout": "workspace:*", "react": "^19.3.1", "react-dom": "^19.3.1", "three": "^0.188.0" },
+  "dependencies": {
+    "@fontsource/golos-text": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
+    "bout": "workspace:*",
+    "net": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "tournament": "workspace:*"
+  },
   "devDependencies": {
-    "@playwright/test": "^1.66.1", "@types/react": "^19", "@types/react-dom": "^19", "@types/three": "^0.188.0",
-    "@vitejs/plugin-react": "^6.3.1", "jsdom": "^27", "typescript": "^7.1.2", "vite": "^8.4.5",
-    "vite-plugin-singlefile": "^2.3.4", "vitest": "^5.1.2"
+    "@playwright/test": "^1.66.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^27",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
   }
 }
