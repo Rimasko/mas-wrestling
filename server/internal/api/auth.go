@@ -148,6 +148,11 @@ type subjectFunc func(ctx context.Context, token *oauth2.Token) (string, error)
 func (s *Server) redirectRoutes(mux *http.ServeMux, name string, cfg *oauth2.Config, subject subjectFunc) {
 	path := "/api/auth/" + name
 	mux.HandleFunc("GET "+path+"/start", s.limited("auth", 20, func(w http.ResponseWriter, r *http.Request) {
+		// Согласие едет в адресе, поэтому чужая ссылка не должна начинать вход за игрока.
+		if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			fail(w, http.StatusForbidden, "origin")
+			return
+		}
 		state, verifier, consent := random(), oauth2.GenerateVerifier(), "0"
 		if r.URL.Query().Get("consent") == "1" {
 			consent = "1"

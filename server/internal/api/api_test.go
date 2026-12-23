@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -84,7 +85,7 @@ func (s *site) want(status int, method, path, body string, header ...string) map
 	return out
 }
 
-const tournament = `{"id":"t1","division":"men","size":8,"level":"normal","fighter":"ayaal","champion":true,"replayUsed":false,"score":1404,"finishedAt":1798000000,
+const tournament = `{"id":"t1","division":"men","size":8,"level":"normal","fighter":"ayaal","champion":true,"replayUsed":false,"score":796,"finishedAt":1798000000,
 "matches":[{"id":"t1:1","stage":1,"opponent":"aisen","won":true,"wins":2,"losses":0,"score":346,"bouts":[{"winner":0,"reason":"pulled","seconds":17.5},{"winner":null,"reason":"time","seconds":60}]}]}`
 
 func TestAccountAndSync(t *testing.T) {
@@ -120,7 +121,7 @@ func TestAccountAndSync(t *testing.T) {
 		}
 	}
 	rows := s.want(200, "GET", "/api/leaderboard?board=best&division=men", "")["rows"].([]any)
-	if len(rows) != 1 || rows[0].(map[string]any)["score"] != 1404.0 || rows[0].(map[string]any)["nickname"] != "Эрэл <b>" {
+	if len(rows) != 1 || rows[0].(map[string]any)["score"] != 796.0 || rows[0].(map[string]any)["nickname"] != "Эрэл <b>" {
 		t.Fatal(rows)
 	}
 	s.want(400, "GET", "/api/leaderboard?board=all&division=men", "")
@@ -152,6 +153,32 @@ func TestCSRFAndDevGuard(t *testing.T) {
 	room := s.want(201, "POST", "/api/rooms", "")["room"].(string)
 	if len(room) != 16 {
 		t.Fatal(room)
+	}
+}
+
+func TestImpossibleResults(t *testing.T) {
+	s := newSite(t, nil)
+	s.want(204, "POST", "/api/auth/dev", `{"subject":"a","consent":true}`)
+	future := fmt.Sprint(time.Now().Add(48 * time.Hour).UnixMilli())
+	for _, bad := range []string{
+		strings.Replace(tournament, `"score":796`, `"score":10000`, 1),
+		strings.Replace(tournament, `1798000000`, future, 1),
+		`{"id":"t1","division":"men","size":8,"level":"hard","fighter":"ayaal","champion":true,"score":600,"finishedAt":1,"matches":[]}`,
+	} {
+		got := s.want(200, "POST", "/api/sync", `{"tournaments":[`+bad+`]}`)
+		if len(got["accepted"].([]any)) != 0 {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestClientIP(t *testing.T) {
+	for raw, want := range map[string]string{
+		"[2001:db8:1:2:3:4:5:6]:80": "2001:db8:1:2::/64", "[::ffff:1.2.3.4]:80": "1.2.3.4", "1.2.3.4:80": "1.2.3.4",
+	} {
+		if got := clientIP(&http.Request{RemoteAddr: raw}, false); got != want {
+			t.Fatal(raw, got)
+		}
 	}
 }
 

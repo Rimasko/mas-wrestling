@@ -17,6 +17,8 @@ import (
 
 type Options struct {
 	MaxRooms  int
+	PerAddr   int           // живых комнат с одного адреса
+	UnusedTTL time.Duration // сколько ждём первого игрока
 	TTL       time.Duration // предельная жизнь комнаты
 	IdleTTL   time.Duration // сколько ждём в пустой комнате
 	Reconnect time.Duration // сколько держим место после обрыва
@@ -27,7 +29,7 @@ type Options struct {
 
 func Defaults() Options {
 	return Options{
-		MaxRooms: 200, TTL: time.Hour, IdleTTL: 10 * time.Minute, Reconnect: 10 * time.Second,
+		MaxRooms: 200, PerAddr: 10, UnusedTTL: time.Minute, TTL: time.Hour, IdleTTL: 10 * time.Minute, Reconnect: 10 * time.Second,
 		PingEvery: 3 * time.Second, Rate: 120,
 	}
 }
@@ -42,6 +44,8 @@ type Hub struct {
 
 type room struct {
 	code    string
+	addr    string // кто создал: только для предела на адрес
+	used    bool   // хоть кто-то вошёл
 	created time.Time
 	empty   time.Time // с какого момента никого нет на связи
 	version string
@@ -61,7 +65,7 @@ var errFull = errors.New("слишком много комнат")
 
 func NewHub(opts Options) *Hub {
 	h := &Hub{opts: opts, rooms: map[string]*room{}, done: make(chan struct{})}
-	go h.sweep(min(opts.TTL, opts.IdleTTL, time.Minute) / 2)
+	go h.sweep(min(opts.TTL, opts.IdleTTL, opts.UnusedTTL, time.Minute) / 2)
 	return h
 }
 
@@ -73,15 +77,24 @@ func token() string {
 }
 
 // Create заводит пустую комнату и возвращает её код.
-func (h *Hub) Create() (string, error) {
+func (h *Hub) Create(addr string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.rooms) >= h.opts.MaxRooms {
 		return "", errFull
 	}
+	mine := 0
+	for _, r := range h.rooms {
+		if r.addr == addr {
+			mine++
+		}
+	}
+	if mine >= h.opts.PerAddr {
+		return "", errFull
+	}
 	code := token()
 	now := time.Now()
-	h.rooms[code] = &room{code: code, created: now, empty: now}
+	h.rooms[code] = &room{code: code, addr: addr, created: now, empty: now}
 	return code, nil
 }
 
@@ -105,7 +118,11 @@ func (h *Hub) sweep(every time.Duration) {
 		case now := <-t.C:
 			h.mu.Lock()
 			for _, r := range h.rooms {
-				idle := !r.empty.IsZero() && now.Sub(r.empty) > h.opts.IdleTTL
+				ttl := h.opts.IdleTTL
+				if !r.used {
+					ttl = min(ttl, h.opts.UnusedTTL)
+				}
+				idle := !r.empty.IsZero() && now.Sub(r.empty) > ttl
 				if idle || now.Sub(r.created) > h.opts.TTL {
 					h.drop(r, "expired")
 				}
@@ -200,7 +217,7 @@ func (h *Hub) join(c *client, q joinRequest) (r *room, side int, code string) {
 		p.client.close()
 	}
 	p.client = c
-	r.empty = time.Time{}
+	r.empty, r.used = time.Time{}, true
 
 	joined := message{T: "joined", Side: &side, Secret: p.secret}
 	if back && r.started {

@@ -115,6 +115,15 @@ func (s *Store) Sync(ctx context.Context, userID string, unlocked []string, cur 
 	}
 	if cur != nil && (!oldCurrent.Valid || cur.UpdatedAt > updatedAt) {
 		res.Current, updatedAt = cur.Raw, cur.UpdatedAt
+	} else if cur == nil && oldCurrent.Valid {
+		// Игрок бросил сохранённый турнир и доиграл другой: старый не возвращаем.
+		var later int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tournaments WHERE user_id = ? AND finished_at > ?`, userID, updatedAt).Scan(&later); err != nil {
+			return res, err
+		}
+		if later > 0 {
+			res.Current = nil
+		}
 	}
 	// Уже законченный турнир не должен воскресать незаконченным со второго устройства.
 	if res.Current != nil {
@@ -190,17 +199,16 @@ type Row struct {
 	FinishedAt int64  `json:"finishedAt"`
 }
 
-// Лучший турнир каждого игрока. Без MAX с «голыми» колонками: это особенность
-// SQLite, а NOT EXISTS одинаков везде и однозначен при равных очках.
+// Лучший турнир каждого игрока. Оконная функция, а не NOT EXISTS: на нём Turso
+// обходил всю сетку на каждую строку и надолго занимал единственное соединение.
 const bestQuery = `
 SELECT u.nickname, t.fighter, t.level, t.score, t.finished_at
-FROM tournaments t JOIN users u ON u.id = t.user_id
-WHERE t.division = ? AND t.size >= 4 AND NOT EXISTS (
-  SELECT 1 FROM tournaments b
-  WHERE b.user_id = t.user_id AND b.division = t.division AND b.size >= 4
-    AND (b.score > t.score
-      OR (b.score = t.score AND b.finished_at < t.finished_at)
-      OR (b.score = t.score AND b.finished_at = t.finished_at AND b.id < t.id)))
+FROM (
+  SELECT id, user_id, fighter, level, score, finished_at,
+    ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY score DESC, finished_at, id) AS n
+  FROM tournaments WHERE division = ? AND size >= 4
+) t JOIN users u ON u.id = t.user_id
+WHERE t.n = 1
 ORDER BY t.score DESC, t.finished_at, t.id LIMIT 20`
 
 const winnersQuery = `

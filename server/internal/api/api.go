@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"runtime/debug"
 	"slices"
@@ -150,7 +151,23 @@ func (s *Server) limited(kind string, perMinute int, next http.HandlerFunc) http
 	}
 }
 
+// clientIP — ключ для лимитов. У IPv6 это сеть /64: внутри неё адреса ничего не стоят.
 func clientIP(r *http.Request, trustProxy bool) string {
+	raw := rawIP(r, trustProxy)
+	ip, err := netip.ParseAddr(raw)
+	if err != nil {
+		return raw
+	}
+	ip = ip.Unmap().WithZone("")
+	if ip.Is6() {
+		if p, err := ip.Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return ip.String()
+}
+
+func rawIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
 		// Последний адрес дописал наш прокси, остальное клиент мог подделать.
 		if f := r.Header.Values("X-Forwarded-For"); len(f) > 0 {
@@ -329,7 +346,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) createRoom(w http.ResponseWriter, r *http.Request) {
-	code, err := s.hub.Create()
+	code, err := s.hub.Create(clientIP(r, s.cfg.TrustProxy))
 	if err != nil {
 		fail(w, http.StatusServiceUnavailable, "busy")
 		return

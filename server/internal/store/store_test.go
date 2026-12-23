@@ -152,6 +152,11 @@ func TestSyncMerge(t *testing.T) {
 		if r = sync(t, s, a, nil, cur("c2", 99)); r.Current != nil {
 			t.Fatal("воскрес: " + string(r.Current))
 		}
+		// Брошенный турнир не возвращается, когда после него доигран другой.
+		sync(t, s, a, nil, cur("old", 30))
+		if r = sync(t, s, a, nil, nil, cup("next", 50, 40)); r.Current != nil {
+			t.Fatal("вернулся: " + string(r.Current))
+		}
 		// Чужой id пропускается и не меняет владельца.
 		r = sync(t, s, b, nil, nil, cup("t1", 5000, 1))
 		if !slices.Equal(r.Skipped, []string{"t1"}) || len(r.Accepted) != 0 {
@@ -199,6 +204,35 @@ func TestLeaderboard(t *testing.T) {
 		if len(board(t, s, "best")) != 20 || len(board(t, s, "winners")) != 20 {
 			t.Fatal("предел 20")
 		}
+	})
+}
+
+// Раньше запрос рос квадратично: 2000 турниров на Turso занимали полсекунды.
+func TestLeaderboardStaysFast(t *testing.T) {
+	each(t, func(t *testing.T, driver string, s *Store) {
+		if driver != "turso" {
+			t.Skip("медленным запрос был только на Turso")
+		}
+		for u := range 40 {
+			var many []Tournament
+			for i := range 50 {
+				many = append(many, cup(fmt.Sprintf("u%d-%d", u, i), i, int64(i)))
+			}
+			sync(t, s, user(t, s, fmt.Sprint("u", u)), nil, nil, many...)
+		}
+		// Лучший из трёх: занятый компьютер не должен ронять тест.
+		best := time.Hour
+		for range 3 {
+			began := time.Now()
+			if got := board(t, s, "best"); len(got) != 20 || got[0].Score != 49 {
+				t.Fatalf("%+v", got)
+			}
+			best = min(best, time.Since(began))
+		}
+		if best > 200*time.Millisecond {
+			t.Fatalf("таблица строилась %v", best)
+		}
+		t.Log(best)
 	})
 }
 

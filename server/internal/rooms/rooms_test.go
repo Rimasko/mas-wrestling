@@ -78,7 +78,7 @@ func (p *peer) join(room, version, fighter, secret string) message {
 
 func pair(t *testing.T, h *Hub, url string) (string, *peer, *peer, message) {
 	t.Helper()
-	room, err := h.Create()
+	room, err := h.Create("a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestRefusals(t *testing.T) {
 	if m := dial(t, url).join("нет", "v1", "ayaal", ""); m.Code != "not_found" {
 		t.Fatalf("%+v", m)
 	}
-	other, _ := h.Create()
+	other, _ := h.Create("a")
 	dial(t, url).join(other, "v1", "ayaal", "")
 	if m := dial(t, url).join(other, "v2", "ayaal", ""); m.Code != "version" {
 		t.Fatalf("%+v", m)
@@ -173,7 +173,7 @@ func TestReconnect(t *testing.T) {
 
 func TestLeaveBeforeStartFreesSlot(t *testing.T) {
 	h, url := start(t, nil)
-	room, _ := h.Create()
+	room, _ := h.Create("a")
 	a := dial(t, url)
 	a.join(room, "v1", "ayaal", "")
 	a.ws.CloseNow()
@@ -186,8 +186,8 @@ func TestLeaveBeforeStartFreesSlot(t *testing.T) {
 func TestLimits(t *testing.T) {
 	h, url := start(t, func(o *Options) { o.MaxRooms = 2; o.Rate = 5 })
 	_, a, b, _ := pair(t, h, url)
-	h.Create()
-	if _, err := h.Create(); err == nil {
+	h.Create("a")
+	if _, err := h.Create("a"); err == nil {
 		t.Fatal("предел комнат")
 	}
 	for range 30 {
@@ -221,6 +221,34 @@ func TestUnknownType(t *testing.T) {
 	if m := a.msg(); m.Code != "bad_request" {
 		t.Fatalf("%+v", m)
 	}
+	_, a, _, _ = pair(t, h, url)
+	a.send(`{"t":"error","code":"full","T":"ping"}`)
+	if m := a.msg(); m.Code != "bad_request" {
+		t.Fatalf("%+v", m)
+	}
+}
+
+func TestRoomsPerAddress(t *testing.T) {
+	h, url := start(t, func(o *Options) { o.PerAddr = 1; o.UnusedTTL = 200 * time.Millisecond })
+	unused, _ := h.Create("a")
+	if _, err := h.Create("a"); err == nil {
+		t.Fatal("предел на адрес")
+	}
+	used, err := h.Create("b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := dial(t, url)
+	host.join(used, "v1", "ayaal", "")
+	host.ws.CloseNow()
+	time.Sleep(500 * time.Millisecond)
+	// Пустая комната уходит быстро, а та, где уже были, ждёт возвращения.
+	if m := dial(t, url).join(unused, "v1", "ayaal", ""); m.Code != "not_found" {
+		t.Fatalf("%+v", m)
+	}
+	if m := dial(t, url).join(used, "v1", "ayaal", ""); m.T != "joined" {
+		t.Fatalf("%+v", m)
+	}
 }
 
 func TestExpiry(t *testing.T) {
@@ -229,7 +257,7 @@ func TestExpiry(t *testing.T) {
 	if m := a.msg(); m.Code != "expired" {
 		t.Fatalf("%+v", m)
 	}
-	room, _ := h.Create()
+	room, _ := h.Create("a")
 	time.Sleep(500 * time.Millisecond)
 	if m := dial(t, url).join(room, "v1", "ayaal", ""); m.Code != "not_found" {
 		t.Fatalf("%+v", m)

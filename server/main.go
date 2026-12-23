@@ -169,7 +169,9 @@ func run() error {
 
 	done := make(chan struct{})
 	go func() { maintain(ctx, st, cfg.backups); close(done) }()
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
 		hub.Close()
 		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -180,7 +182,8 @@ func run() error {
 	log.Printf("слушаю %s, сайт %s, база %s", cfg.addr, cfg.api.PublicURL, cfg.driver)
 	err = srv.ListenAndServe()
 	stop()
-	<-done // копия не должна оборваться закрытием базы
+	<-stopped // ListenAndServe возвращается сразу, а начатые запросы ещё идут
+	<-done    // копия не должна оборваться закрытием базы
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

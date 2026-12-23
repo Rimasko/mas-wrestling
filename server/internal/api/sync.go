@@ -5,17 +5,24 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"time"
 
 	"mas/server/internal/game"
 	"mas/server/internal/store"
 )
 
-// Результат принимается как есть: проверяются только типы и разумные границы.
+// Бой сервер не проверяет, но невозможное не берёт: иначе одна выдуманная запись
+// навсегда заняла бы верх общей таблицы.
 const (
 	maxBatch   = 100
 	maxMatches = 16
 	maxBouts   = 20
-	maxTime    = 1e13 // хватает и секундам, и миллисекундам
+	maxTime    = 1e13 // миллисекунды
+	// По формуле очков клиента (packages/tournament/src/score.ts) на трудном уровне:
+	// две мгновенные победы всухую и кубок без переигровки.
+	maxMatchScore = 540
+	maxCupBonus   = 600
+	maxClockSkew  = 24 * time.Hour
 )
 
 var (
@@ -30,12 +37,20 @@ func within[T int | int64 | float64](v, hi T) bool { return v >= 0 && v <= hi }
 func validTournament(t store.Tournament) bool {
 	if !idPattern.MatchString(t.ID) || !game.Division(t.Division) || !game.Level(t.Level) ||
 		game.Fighters[t.Fighter] != t.Division || t.Size < 2 || t.Size > 8 ||
-		!within(t.Score, 10000) || !within(t.FinishedAt, maxTime) || len(t.Matches) > maxMatches {
+		!within(t.FinishedAt, time.Now().Add(maxClockSkew).UnixMilli()) || len(t.Matches) > maxMatches {
 		return false
 	}
+	limit := 0
+	if t.Champion {
+		if len(t.Matches) == 0 {
+			return false
+		}
+		limit = maxCupBonus
+	}
 	for _, m := range t.Matches {
+		limit += m.Score
 		if !matchPattern.MatchString(m.ID) || game.Fighters[m.Opponent] != t.Division || !within(m.Stage, 8) ||
-			!within(m.Wins, maxBouts) || !within(m.Losses, maxBouts) || !within(m.Score, 2000) || len(m.Bouts) > maxBouts {
+			!within(m.Wins, maxBouts) || !within(m.Losses, maxBouts) || !within(m.Score, maxMatchScore) || len(m.Bouts) > maxBouts {
 			return false
 		}
 		for _, b := range m.Bouts {
@@ -44,7 +59,7 @@ func validTournament(t store.Tournament) bool {
 			}
 		}
 	}
-	return true
+	return within(t.Score, limit)
 }
 
 func parseCurrent(raw json.RawMessage) (*store.Current, bool) {

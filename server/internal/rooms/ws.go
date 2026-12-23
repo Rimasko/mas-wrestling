@@ -137,14 +137,15 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			c.send(message{T: "error", Code: "rate"})
 			return
 		}
-		var head struct {
-			T string `json:"t"`
-		}
+		// Не структура: она сравнила бы ключи без регистра и пропустила бы {"t":"error","T":"ping"}.
+		var head map[string]json.RawMessage
 		if kind != websocket.MessageText || json.Unmarshal(raw, &head) != nil {
 			c.send(message{T: "error", Code: "bad_request"})
 			return
 		}
-		switch head.T {
+		var kindOf string
+		json.Unmarshal(head["t"], &kindOf)
+		switch kindOf {
 		case "in", "hash", "ping", "pong", "next", "ready":
 			h.relay(r, side, raw)
 		default:
