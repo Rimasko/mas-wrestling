@@ -84,6 +84,18 @@ it('после трёх схваток побеждает тот, у кого б
   recordBout(n, over(1)); recordBout(n, over(null, 'time')); recordBout(n, over(null, 'time'))
   expect(n).toMatchObject({ over: true, winner: 1 })
 })
+it('до победителя: при равенстве идут дополнительные схватки', () => {
+  const m = createMatch(true)
+  recordBout(m, over(0)); recordBout(m, over(1)); recordBout(m, over(null, 'time'))
+  expect(m).toMatchObject({ over: false, winner: null })
+  recordBout(m, over(null, 'time'))
+  expect(m.over).toBe(false)
+  recordBout(m, over(1))
+  expect(m).toMatchObject({ over: true, winner: 1, round: 5 })
+  const n = createMatch(true)
+  recordBout(n, over(0)); recordBout(n, over(null, 'time')); recordBout(n, over(null, 'time'))
+  expect(n).toMatchObject({ over: true, winner: 0 })
+})
 it('предупреждение переходит в следующую схватку, после поражения сбрасывается', () => {
   const m = createMatch()
   recordBout(m, over(0, 'pulled', [1, 1]))
