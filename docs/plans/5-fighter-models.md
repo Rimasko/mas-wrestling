@@ -163,7 +163,7 @@ uv pip install --python ~/.cache/mas-blender/bin/python bpy==5.0.1 numpy==1.26.4
 | `scale` | около 0,95 | около 0,87 |
 | дальше | `hip`, `reach`, `stance` — бёдра и таз шире, чем у Айаала | `palm`, `ankle` — кисть и стопа меньше |
 
-Там же укажи портрет `assets/portrait/<id>.webp` и сними его: `node --experimental-strip-types e2e/portraits.mts` из `apps/web`, с сервером на 5199. После каждой пересборки модели снимай заново.
+Там же укажи портрет `assets/portrait/<id>.webp`, его делает `tools/portraits.py` с рисунка `$ART/<id>/front.jpeg`.
 
 `toe` — угол, на который носки развёрнуты наружу на исходной модели, в радианах: измерь по линии лодыжка–носок на виде сверху.
 

@@ -29,7 +29,7 @@ import type { Build } from './athlete.ts'
 export interface RosterEntry {
   model: string
   map: string
-  /** Готовый снимок модели: сменил модель — пересними `e2e/portraits.mts`. */
+  /** Голова и плечи с рисунка-концепта, делает tools/portraits.py. */
   portrait: string
   build: Build
 }

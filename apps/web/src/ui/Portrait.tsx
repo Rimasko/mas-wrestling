@@ -2,7 +2,7 @@ import { FIGHTERS } from 'bout'
 import type { FighterId } from 'bout'
 import { ROSTER } from '../scene/roster.ts'
 
-/** Снимок 3D-модели бойца; если модели нет — тёмный силуэт. */
+/** Портрет бойца; если его ещё нет в составе — тёмный силуэт. */
 export function Portrait({ id }: { id: FighterId }) {
   const url = ROSTER[id]?.portrait
   return (
