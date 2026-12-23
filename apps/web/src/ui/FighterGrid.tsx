@@ -21,15 +21,15 @@ export function FighterGrid({ chosen, state, onPick }: {
             {FIGHTER_IDS.filter((id) => FIGHTERS[id].division === division).map((id) => {
               const s = state(id)
               const { name } = FIGHTERS[id]
-              const closed = s === 'soon' || s === 'locked'
+              const closed = s === 'soon' || s === 'locked' || s === 'beaten'
               return (
                 <button
                   key={id} className={`tile${closed ? ` closed ${s}` : ''}`} disabled={s !== 'ready'} aria-pressed={id === chosen}
-                  aria-label={s === 'soon' ? `${name} — скоро` : s === 'locked' ? `${name} — закрыт, ${unlockHint(id)}` : name}
+                  aria-label={s === 'soon' ? `${name} — скоро` : s === 'beaten' ? `${name} — побеждён, откроется после входа` : s === 'locked' ? `${name} — закрыт, ${unlockHint(id)}` : name}
                   onClick={() => onPick(id)}
                 >
                   <Portrait id={id} />
-                  <span>{s === 'soon' ? 'скоро' : s === 'locked' ? unlockHint(id) : name}</span>
+                  <span>{s === 'soon' ? 'скоро' : s === 'beaten' ? 'побеждён' : s === 'locked' ? unlockHint(id) : name}</span>
                 </button>
               )
             })}

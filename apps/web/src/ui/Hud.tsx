@@ -11,6 +11,9 @@ const BARS = [
   ['stamina', 'Силы'],
 ] as const
 
+/** Ниже этого шкала краснеет. */
+export const LOW = 30
+
 /** Сколько секунд после начала схватки звучит «Олор!», дальше — «Бэлэм!» до самого «Чэ!». */
 const SIT_TIME = 0.6
 
@@ -65,7 +68,7 @@ export function Hud({ game, match, bout, fighters, onExit }: {
       s.fighters.forEach((f, i) => {
         for (const [key, node] of fills[i]) {
           width(node, f[key])
-          node.classList.toggle('low', f[key] < 30)
+          node.classList.toggle('low', f[key] < LOW)
         }
         width(caps[i], 100 - f.staminaMax)
       })

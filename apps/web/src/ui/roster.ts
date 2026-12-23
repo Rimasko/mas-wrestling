@@ -4,11 +4,11 @@ import { CHAMPION } from 'tournament'
 import { hasModel } from '../scene/roster.ts'
 
 export type Slot = 'me' | 'opp'
-/** `soon` — модели ещё нет, `locked` — за этого бойца пока нельзя играть. */
-export type Access = 'ready' | 'locked' | 'soon'
+/** `soon` — модели ещё нет, `locked` — ещё не побеждён, `beaten` — побеждён, но откроется только после входа. */
+export type Access = 'ready' | 'locked' | 'beaten' | 'soon'
 
-export const access = (id: FighterId, unlocked: readonly FighterId[]): Access =>
-  !hasModel(id) ? 'soon' : unlocked.includes(id) ? 'ready' : 'locked'
+export const access = (id: FighterId, unlocked: readonly FighterId[], beaten: readonly FighterId[] = []): Access =>
+  !hasModel(id) ? 'soon' : unlocked.includes(id) ? 'ready' : beaten.includes(id) ? 'beaten' : 'locked'
 
 /** Как открыть бойца: чемпиона даёт только кубок. */
 export const unlockHint = (id: FighterId): string => (id === CHAMPION[FIGHTERS[id].division] ? 'за кубок' : 'победи')

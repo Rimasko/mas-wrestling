@@ -78,3 +78,12 @@ it('палец ушёл с кнопок — ничего не залипает',
   fire('pointermove', el)
   expect(i.take()).toMatchObject({ pull: false, brace: false })
 })
+
+it('в поле ввода игровые клавиши печатают', () => {
+  const off = bindKeyboard(window, i)
+  const field = document.body.appendChild(document.createElement('input'))
+  const e = new KeyboardEvent('keydown', { code: 'KeyA', bubbles: true, cancelable: true })
+  field.dispatchEvent(e)
+  expect([e.defaultPrevented, i.take().step]).toEqual([false, 0])
+  off()
+})

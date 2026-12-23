@@ -3,7 +3,7 @@ import type { Ai, AiParams, Level } from './ai.ts'
 import { BASE_STATS } from './footwork.ts'
 import type { FighterStats, Side } from './types.ts'
 
-export type FighterId = 'ayaal' | 'dyuluur' | 'aisen' | 'keskil' | 'timir' | 'sandal' | 'tuyaara' | 'sardaana'
+export type FighterId = 'ayaal' | 'dyuluur' | 'aisen' | 'keskil' | 'ivan' | 'sandal' | 'tuyaara' | 'sardaana'
 export type Division = 'men' | 'women'
 export type FighterArena = 'pro' | 'gym' | 'ysyakh'
 export type Stage = 'quarterfinal' | 'semifinal' | 'final'
@@ -36,7 +36,6 @@ const stats = (pull: number, jerk: number, grip: number, balance: number, stamin
 
 // Числа подобраны симуляцией всех пар (`pnpm balance`, test/fighters.test.ts). Разброс `pull` намеренно мал:
 // на лёгком уровне бой решает чистая тяга, и разница в 0,07 даёт уже три победы из четырёх.
-// Ключ 'timir' остался от прежнего имени: под ним бойца знают остальные пакеты и сохранения.
 export const FIGHTERS: Record<FighterId, FighterInfo> = {
   ayaal: {
     id: 'ayaal', name: 'Айаал', ulus: 'Амгинский', weight: 70, division: 'men', arena: 'gym',
@@ -58,8 +57,8 @@ export const FIGHTERS: Record<FighterId, FighterInfo> = {
     character: 'Молчаливый: сидит в упоре и пережидает.',
     stats: stats(0.99, 0.94, 1.15, 1.07, 0.96, 1.01, 0.91), ai: { mult: { guard: 2.6, pressure: 0.85 } },
   },
-  timir: {
-    id: 'timir', name: 'Иван', ulus: 'Олёкминский', weight: 105, division: 'men', arena: 'ysyakh',
+  ivan: {
+    id: 'ivan', name: 'Иван', ulus: 'Олёкминский', weight: 105, division: 'men', arena: 'ysyakh',
     character: 'Горячий, бьёт рывками и быстро устаёт.',
     stats: stats(1.02, 1.17, 1.01, 0.97, 0.96, 0.94, 0.99), ai: { mult: { jerkChance: 1.4, pressure: 2.2 } },
   },

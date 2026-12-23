@@ -2,14 +2,14 @@ import { FIGHTER_IDS } from 'bout'
 import type { FighterId } from 'bout'
 import { describe, expect, it } from 'vitest'
 import {
-  applySync, bestBoard, loadProgress, localRows, myBoard, newProgress, nextBout, parseProgress, PROGRESS_KEY,
+  applySync, bestBoard, loadProgress, localRows, myBoard, newProgress, nextBout, parseProgress, playable, PROGRESS_KEY,
   recordTournamentBout, saveProgress, startTournament, syncRequest, winnersBoard,
 } from '../src/index.ts'
 import type { BoutRecord, BoardRow, KeyValue, Progress } from '../src/index.ts'
 
 const win: BoutRecord = { winner: 0, reason: 'pulled', seconds: 17, warnings: [0, 0] }
 const loss: BoutRecord = { ...win, winner: 1 }
-const SIX: FighterId[] = ['ayaal', 'dyuluur', 'aisen', 'keskil', 'timir', 'sandal']
+const SIX: FighterId[] = ['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal']
 const newId = () => 'device'
 
 function start(available: readonly FighterId[] = SIX, p = newProgress('device'), id = 't1'): Progress {
@@ -26,9 +26,20 @@ describe('ход турнира', () => {
   it('нельзя начать за закрытого, недоступного или без соперников', () => {
     const p = newProgress('d')
     const o = { id: 'x', division: 'men', level: 'easy', fighter: 'ayaal', seed: 1, available: SIX, now: 0 } as const
-    expect(startTournament(p, { ...o, fighter: 'aisen' })).toBeNull()
+    expect(startTournament(p, { ...o, fighter: 'keskil' })).toBeNull()
     expect(startTournament(p, { ...o, available: ['ayaal'] })).toBeNull()
     expect(startTournament(p, { ...o, division: 'women', fighter: 'tuyaara' })).toBeNull()
+  })
+
+  it('побеждённых гостем открывает только вход', () => {
+    const p = play(start(['ayaal', 'dyuluur']), win, win)
+    const o = { id: 'x', division: 'men', level: 'easy', fighter: 'dyuluur', seed: 1, available: SIX, now: 0 } as const
+    expect(p.unlocked).toContain('dyuluur')
+    expect(playable(p)).toEqual(['ayaal', 'aisen', 'tuyaara'])
+    expect(startTournament(p, o)).toBeNull()
+    const signed = applySync(p, { accepted: [], skipped: [], unlocked: [], current: null }, 'u1')
+    expect(playable(signed)).toContain('dyuluur')
+    expect(startTournament(signed, o)).not.toBeNull()
   })
 
   it('весь турнир: стадии, арены, открытие бойцов, очки с бонусом', () => {
@@ -40,7 +51,7 @@ describe('ход турнира', () => {
       p = play(p, win)
       const out = recordTournamentBout(p, win, 3)!
       expect(out.match).toMatchObject({ opponent: next.opponent, won: true, wins: 2, losses: 0, score: 354 })
-      expect(out.unlocked).toEqual([next.opponent])
+      expect(out.unlocked).toEqual(next.opponent === 'aisen' ? [] : [next.opponent])
       p = out.progress
     }
     expect(seen).toEqual(['1:gym', '2:ysyakh', '3:pro'])
@@ -95,10 +106,10 @@ describe('хранилище', () => {
   it('испорченные части отбрасываются, остальное остаётся', () => {
     const good = play(start(['ayaal', 'dyuluur']), win, win).finished[0]
     const p = parseProgress(JSON.stringify({
-      deviceId: 7, unlocked: ['aisen', 'kto', 3, 'aisen'], owner: {},
+      deviceId: 7, unlocked: ['keskil', 'kto', 3, 'keskil'], owner: {},
       current: { ...start().current, roster: ['x'] }, finished: [null, { id: 'y' }, good],
     }), newId)
-    expect(p).toEqual({ ...newProgress('device'), unlocked: ['ayaal', 'tuyaara', 'aisen'], finished: [good] })
+    expect(p).toEqual({ ...newProgress('device'), unlocked: ['ayaal', 'aisen', 'tuyaara', 'keskil'], finished: [good] })
   })
 
   it('круг считается по поединкам, а не по полю', () => {
@@ -143,13 +154,13 @@ describe('таблицы', () => {
 })
 
 describe('переезд в аккаунт', () => {
-  const response = { accepted: [], skipped: [], unlocked: ['aisen', 'bad'] as FighterId[], current: null }
+  const response = { accepted: [], skipped: [], unlocked: ['keskil', 'bad'] as FighterId[], current: null }
 
   it('объединяет открытых, берёт более поздний турнир и пишет owner', () => {
     const local = start()
     const server = { ...local.current!, id: 'server', updatedAt: 50 }
     const merged = applySync(local, { ...response, current: server }, 'u1')
-    expect(merged).toMatchObject({ owner: 'u1', unlocked: ['ayaal', 'tuyaara', 'aisen'] })
+    expect(merged).toMatchObject({ owner: 'u1', unlocked: ['ayaal', 'aisen', 'tuyaara', 'keskil'] })
     expect(merged.current!.id).toBe('server')
     expect(applySync(local, { ...response, current: { ...server, updatedAt: 0 } }, 'u1').current!.id).toBe('t1')
     expect(applySync(local, response, 'u1').current!.id).toBe('t1')

@@ -58,8 +58,15 @@ test('клавиши в русской раскладке двигают и тя
   await expect.poll(() => state(page, 's.fighters[0].pulling')).toBe(false)
 })
 
+/** Первое касание переключает строку клавиш на круги под пальцы. */
+const touchMode = async (page: Page) => {
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' })))
+  await expect(page.locator('.pad.touch')).toBeVisible()
+}
+
 test('касание кнопок: тяга держится, отпускается', async ({ page }) => {
   await fight(page)
+  await touchMode(page)
   await phase(page, 'live')
   const box = (await page.locator('[data-action=pull]').boundingBox())!
   await page.mouse.move(box.x + 50, box.y + 50)
@@ -98,8 +105,26 @@ test('вертикальный телефон просит повернуть и
   await expect(page.getByRole('button', { name: 'Продолжить' })).toBeVisible()
 })
 
+test.describe('на компьютере', () => {
+  test.use({ hasTouch: false, isMobile: false, viewport: { width: 1280, height: 720 } })
+
+  test('без касаний внизу строка клавиш, и она нажимается мышью', async ({ page }) => {
+    await fight(page)
+    await expect(page.locator('.pad.keys kbd')).toHaveText(['A', 'D', 'J', 'K', 'L'])
+    await phase(page, 'live')
+    await page.locator('[data-action=pull]').hover()
+    await page.mouse.down()
+    await expect.poll(() => state(page, 's.fighters[0].pulling')).toBe(true)
+    await page.mouse.up()
+    await expect.poll(() => state(page, 's.fighters[0].pulling')).toBe(false)
+    await state(page, 's.fighters[0].stamina = 10')
+    await expect(page.locator('[data-action=jerk]')).toHaveClass(/off/)
+  })
+})
+
 test('кнопки управления не перекрывают друг друга и помещаются на экран', async ({ page }) => {
   await fight(page, 'Средний')
+  await touchMode(page)
   for (const size of [{ width: 667, height: 375 }, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(size)
     const boxes = await page.locator('[data-action]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))
@@ -118,6 +143,7 @@ test('два пальца: тяга держится, вторым можно ш
   test.skip(browserName !== 'chromium', 'настоящий мультитач эмулируется только через CDP')
   await fight(page)
   await phase(page, 'live')
+  await touchMode(page)
   const cdp = await page.context().newCDPSession(page)
   const center = async (selector: string, id: number) => {
     const b = (await page.locator(selector).boundingBox())!
@@ -327,7 +353,7 @@ test('выбранные бойцы доходят до «против» и бо
   await expect(button(page, 'Туйаара — скоро')).toBeDisabled()
   await expect(button(page, 'Дьулуур — закрыт, за кубок')).toBeDisabled()
   // Дальше — за чемпиона, открытого кубком.
-  await page.evaluate(() => localStorage.setItem('mas.progress.v1', JSON.stringify({ deviceId: 'e2e', unlocked: ['dyuluur'] })))
+  await page.evaluate(() => localStorage.setItem('mas.progress.v1', JSON.stringify({ deviceId: 'e2e', unlocked: ['dyuluur'], owner: 'e2e' })))
   await reload(page)
   await enter(page)
   await button(page, 'Свободный бой').click()

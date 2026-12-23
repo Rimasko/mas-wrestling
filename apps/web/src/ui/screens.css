@@ -109,7 +109,7 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .tile[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--gold); background-color: #3a2f17; background-blend-mode: screen; }
 .tile:disabled { filter: brightness(0.55); }
 .tile.closed span:last-child { color: var(--rime); }
-.tile.locked span:last-child { color: var(--gold); }
+.tile.locked span:last-child, .tile.beaten span:last-child { color: var(--gold); }
 /* Замок у бойцов, которых пока нет или которых ещё не открыли. */
 .tile.closed::after {
   content: ''; position: absolute; top: 30%; left: 50%; width: 14px; height: 11px; margin-left: -7px; border-radius: 2px; background: var(--snow);

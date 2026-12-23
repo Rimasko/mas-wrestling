@@ -177,10 +177,10 @@ export class Game {
     this.setScreen('menu')
   }
 
-  /** В сети паузы нет: только отпускаем кнопки. */
+  /** В сети паузы нет: только отпускаем кнопки. После конца схватки тоже: её итог уже записан, и «Сдаться» отдало бы следующий поединок. */
   pause(): void {
     this.input.releaseAll()
-    if (this.remote || this.screen !== 'bout' || this.loop.paused) return
+    if (this.remote || this.screen !== 'bout' || this.loop.paused || this.bout.phase === 'over') return
     this.loop.pause()
     this.publish()
   }

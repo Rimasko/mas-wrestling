@@ -24,6 +24,8 @@ describe('выбор пары', () => {
 describe('открытые и закрытые', () => {
   it('за закрытого играть нельзя, против него — можно', () => {
     expect(access('dyuluur', ['ayaal'])).toBe('locked')
+    expect(access('dyuluur', ['ayaal'], ['dyuluur'])).toBe('beaten')
+    expect(access('dyuluur', ['dyuluur'], ['dyuluur'])).toBe('ready')
     expect(access('tuyaara', ['ayaal', 'tuyaara'])).toBe('soon')
     expect(pickPair(['ayaal', 'dyuluur'], 'me', 'dyuluur', ['ayaal'])).toEqual(['ayaal', 'dyuluur'])
     // Обмен местами посадил бы игрока за закрытого.

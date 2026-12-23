@@ -123,7 +123,7 @@ export class Account {
     return this.leave(api.logout(), 'Ты вышел из аккаунта.')
   }
   remove(): Promise<void> {
-    return this.leave(api.deleteMe(), 'Аккаунт и всё сохранённое на сервере удалены.')
+    return this.leave(api.deleteMe().then(() => this.career.disown()), 'Аккаунт и всё сохранённое на сервере удалены.')
   }
 
   private async leave(request: Promise<void>, notice: string): Promise<void> {

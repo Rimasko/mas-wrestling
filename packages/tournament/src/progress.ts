@@ -7,7 +7,7 @@ import type { BoutRecord } from './score.ts'
 
 export const PROGRESS_KEY = 'mas.progress.v1'
 /** Открыты с самого начала. */
-export const START_UNLOCKED: readonly FighterId[] = ['ayaal', 'tuyaara']
+export const START_UNLOCKED: readonly FighterId[] = ['ayaal', 'aisen', 'tuyaara']
 
 export interface MatchRecord {
   id: string
@@ -53,6 +53,7 @@ export interface FinishedTournament {
 
 export interface Progress {
   deviceId: string
+  /** Стартовые и побеждённые. За кого можно играть, решает `playable`: побеждённых открывает аккаунт. */
   unlocked: FighterId[]
   current: CurrentTournament | null
   finished: FinishedTournament[]
@@ -68,6 +69,12 @@ export interface KeyValue {
 
 export const newProgress = (deviceId: string): Progress =>
   ({ deviceId, unlocked: [...START_UNLOCKED], current: null, finished: [], owner: null })
+
+/**
+ * За кого можно играть. Победы гостя запоминаются, но бойцов открывает перенос прогресса в аккаунт.
+ * Смотрим на `owner`, а не на ответ сервера: вошедший играет открытыми и без сети.
+ */
+export const playable = (p: Progress): readonly FighterId[] => (p.owner === null ? START_UNLOCKED : p.unlocked)
 
 // --- Разбор: в хранилище может лежать что угодно, и из-за этого игра не должна падать. ---
 
@@ -183,7 +190,7 @@ export interface StartOptions {
 export function startTournament(p: Progress, o: StartOptions): Progress | null {
   const roster = divisionRoster(o.division, o.available)
   const size = bracketSize(roster.length)
-  if (size === null || !roster.includes(o.fighter) || !p.unlocked.includes(o.fighter)) return null
+  if (size === null || !roster.includes(o.fighter) || !playable(p).includes(o.fighter)) return null
   return {
     ...p,
     current: {
@@ -228,7 +235,7 @@ export interface BoutOutcome {
   match: MatchRecord | null
   /** Заполнен, если закончился и турнир. */
   finished: FinishedTournament | null
-  /** Открывшиеся только что. */
+  /** Побеждённые только что: вошедшему уже открыты, гостю — после входа. */
   unlocked: FighterId[]
   /** Сетка после схватки; у законченного турнира — доигранная. */
   bracket: BracketRound[]

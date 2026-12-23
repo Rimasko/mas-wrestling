@@ -26,10 +26,12 @@ export function errorText(code: string): string {
 }
 
 /** Перед комнатой: выбрать, кем играть. По приглашению — только из группы друга. */
-export function OnlineSelect({ invite, preferred, unlocked, error, busy, onStart, onBack }: {
+export function OnlineSelect({ invite, preferred, unlocked, beaten, error, busy, onStart, onBack }: {
   invite: Invite | null
   preferred: FighterId
   unlocked: readonly FighterId[]
+  /** Побеждённые: часть из них ещё ждёт входа. */
+  beaten: readonly FighterId[]
   error: string | null
   busy: boolean
   onStart: (fighter: FighterId) => void
@@ -39,7 +41,7 @@ export function OnlineSelect({ invite, preferred, unlocked, error, busy, onStart
   const [chosen, setChosen] = useState(() => (access(preferred, unlocked) === 'ready' && fits(preferred) ? preferred : unlocked.find(fits)!))
   return (
     <Screen name="online" title="Вдвоём по сети" onBack={onBack}>
-      <FighterGrid chosen={chosen} state={(id) => (access(id, unlocked) === 'ready' && !fits(id) ? 'off' : access(id, unlocked))} onPick={setChosen} />
+      <FighterGrid chosen={chosen} state={(id) => (access(id, unlocked) === 'ready' && !fits(id) ? 'off' : access(id, unlocked, beaten))} onPick={setChosen} />
       {error && <p className="lead" role="alert">{errorText(error)}</p>}
       <button className="btn primary wide" autoFocus disabled={busy} onClick={() => onStart(chosen)}>
         {invite ? 'Войти в комнату' : 'Создать комнату'}

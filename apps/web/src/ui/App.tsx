@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { FIGHTER_IDS, FIGHTERS } from 'bout'
 import type { FighterId, Level } from 'bout'
-import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES } from 'tournament'
+import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES, playable } from 'tournament'
 import type { Account } from '../account.ts'
 import { ApiError, createRoom } from '../api.ts'
 import type { Career } from '../career.ts'
@@ -56,6 +56,8 @@ interface Intro {
   subtitle: string
 }
 
+const INTERRUPTED = 'Схватка прервана и не состоялась: начнётся заново.'
+
 export function App({ game, career, account, resumed }: {
   game: Game
   career: Career
@@ -72,7 +74,8 @@ export function App({ game, career, account, resumed }: {
   const [level, setLevel] = useState(savedLevel)
   const [savedChoice, setPair] = useState(savedPair)
   const { progress, outcome, interrupted } = useSyncExternalStore(career.subscribe, career.getSnapshot)
-  const { current, unlocked } = progress
+  const { current, unlocked: beaten } = progress
+  const unlocked = playable(progress)
   // Сохранённый выбор мог стать недоступен после «Стереть прогресс».
   const pair: [FighterId, FighterId] = access(savedChoice[0], unlocked) === 'ready' ? savedChoice : ['ayaal', 'dyuluur']
   const [question, setQuestion] = useState<Question | null>(null)
@@ -104,8 +107,15 @@ export function App({ game, career, account, resumed }: {
   useEffect(() => { if (!paused) setPauseSettings(false) }, [paused])
   // Перенос прогресса: после входа, при запуске и после каждого законченного турнира.
   useEffect(() => { if (me) void account.sync() }, [me?.id, progress.finished.length])
-  // Есть ли что сохранить в общей таблице и чем войти.
-  const canSave = Boolean(config?.providers.length) && !me && progress.finished.length > 0
+  const canLogin = Boolean(config?.providers.length)
+  // Есть ли что сохранить: законченный турнир или побеждённый боец, которого откроет вход.
+  const waiting = beaten.some((id) => !unlocked.includes(id))
+  const canSave = canLogin && !me && (progress.finished.length > 0 || waiting)
+  const beatenNote = (id: FighterId) => {
+    const { name } = FIGHTERS[id]
+    if (unlocked.includes(id)) return `Открыт боец: ${name}.`
+    return `Боец побеждён: ${name}. ${canLogin ? 'Войди, чтобы открыть.' : 'Откроется, когда появится вход.'}`
+  }
 
   const clearHash = () => history.replaceState(null, '', location.pathname + location.search)
   const joinRoom = (target: Invite, fighter: FighterId) => {
@@ -236,7 +246,9 @@ export function App({ game, career, account, resumed }: {
   })
   const erase = () => setQuestion({
     title: 'Стереть прогресс?', yes: 'Стереть',
-    text: 'Открытые бойцы, турниры и очки на этом устройстве исчезнут. Вернуть их нельзя.',
+    text: me
+      ? 'Очистится только это устройство. Бойцы и очки в аккаунте останутся и вернутся при следующем запуске. Чтобы стереть и их, удали аккаунт.'
+      : 'Открытые бойцы, турниры и очки на этом устройстве исчезнут. Вернуть их нельзя.',
     action: () => career.erase(),
   })
   const showBoard = (tab: BoardTab) => { setBoardTab(tab); setPage('board') }
@@ -259,7 +271,7 @@ export function App({ game, career, account, resumed }: {
       const notes = [`${where}. Соперник: ${FIGHTERS[opponent].name}.`]
       if (score.round > 0) notes.push(`Счёт поединка ${score.score[0]} : ${score.score[1]}.`)
       else if (last && !last.won) notes.push('Переиграй поединок. Бонус за кубок теперь вдвое меньше.')
-      if (interrupted) notes.push('Прерванная схватка засчитана как проигранная.')
+      if (interrupted) notes.push(INTERRUPTED)
       return (
         <Bracket
           rounds={bracket(current, wins)} division={current.division} level={current.level} fighter={current.fighter}
@@ -290,7 +302,7 @@ export function App({ game, career, account, resumed }: {
     const played = match.over ? outcome?.match : null
     const notes: string[] = []
     if (played?.won) notes.push(`За поединок: ${points(played.score)}.`)
-    for (const id of played ? outcome!.unlocked : []) notes.push(`Открыт боец: ${FIGHTERS[id].name}.`)
+    for (const id of played ? outcome!.unlocked : []) notes.push(beatenNote(id))
     if (played && finished) notes.push(`Очки за турнир: ${finished.score}.`)
     else if (played && !played.won) notes.push('Есть одна переигровка. Бонус за кубок будет вдвое меньше.')
     return (
@@ -308,12 +320,14 @@ export function App({ game, career, account, resumed }: {
 
   const netResult = () => {
     const gone = online?.gone ?? false
-    const notes = gone ? ['Соперник вышел из игры.'] : online && !online.peerOnline ? ['Соперник не на связи.'] : []
+    const notes = gone ? ['Соперник вышел из игры.'] : online?.lost ? ['Связь с тобой пропала, поединок отдан сопернику.']
+      : online?.desync ? ['Бой на ваших устройствах разошёлся: счёт может не совпасть. Лучше создать комнату заново.']
+      : online && !online.peerOnline ? ['Соперник не на связи.'] : []
     return (
       <Result
         match={match} bout={bout} fighters={fighters} notes={notes}
         nextLabel={online?.wantsNext ? 'Ждём соперника…' : match.over ? 'Реванш' : 'Дальше'}
-        onNext={gone ? undefined : () => game.nextBout()} onMenu={leaveRoom}
+        onNext={gone || online?.lost ? undefined : () => game.nextBout()} onMenu={leaveRoom}
       />
     )
   }
@@ -358,8 +372,7 @@ export function App({ game, career, account, resumed }: {
           onSettings={() => setPage('settings')}
           onOnline={config ? () => setPage('online') : undefined}
           onLogin={canSave ? () => open('login') : undefined}
-          notice={!interrupted ? undefined
-            : current ? 'Прерванная схватка засчитана как проигранная.' : 'Турнир окончен: прерванная схватка засчитана как проигранная.'}
+          notice={interrupted ? INTERRUPTED : undefined}
         />
       )}
       {inMenu && !intro && page === 'settings' && <Settings {...settings} account={accountBox} onErase={erase} onBack={() => setPage('menu')} />}
@@ -370,7 +383,7 @@ export function App({ game, career, account, resumed }: {
         />
       ) : (
         <OnlineSelect
-          key={invite?.room ?? ''} invite={invite} preferred={pair[0]} unlocked={unlocked} error={roomError} busy={entering}
+          key={invite?.room ?? ''} invite={invite} preferred={pair[0]} unlocked={unlocked} beaten={beaten} error={roomError} busy={entering}
           onStart={(fighter) => void enterRoom(fighter)} onBack={leaveRoom}
         />
       ))}
@@ -386,14 +399,14 @@ export function App({ game, career, account, resumed }: {
       {inMenu && !intro && page === 'privacy' && <Privacy onBack={() => setPage(canSave && back !== 'settings' ? 'login' : back)} />}
       {inMenu && !intro && page === 'tournament' && (
         <TournamentSelect
-          preferred={pair[0]} unlocked={unlocked} level={level} setLevel={chooseLevel}
+          preferred={pair[0]} unlocked={unlocked} beaten={beaten} level={level} setLevel={chooseLevel}
           onStart={newTournament} onBack={() => setPage('menu')}
         />
       )}
       {inMenu && !intro && page === 'bracket' && bracketScreen()}
       {awarded && (
         <Award
-          fighter={awarded.fighter} score={awarded.score} unlocked={outcome!.unlocked}
+          fighter={awarded.fighter} score={awarded.score} beaten={outcome!.unlocked} note={beatenNote}
           newChampion={awarded.fighter === 'ayaal' && awarded.matches.at(-1)?.opponent === 'dyuluur'}
           onBoard={toBoard} onMenu={() => setPage('menu')}
         />
@@ -406,7 +419,7 @@ export function App({ game, career, account, resumed }: {
       )}
       {inMenu && !intro && page === 'select' && (
         <Select
-          pair={pair} setPair={choosePair} unlocked={unlocked} level={level} setLevel={chooseLevel} arena={arena} setArena={chooseArena}
+          pair={pair} setPair={choosePair} unlocked={unlocked} beaten={beaten} level={level} setLevel={chooseLevel} arena={arena} setArena={chooseArena}
           onReady={() => start({ fighters: pair, level })} onBack={() => setPage('menu')}
         />
       )}

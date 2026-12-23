@@ -15,6 +15,8 @@ export interface SelectProps {
   pair: [FighterId, FighterId]
   setPair: (pair: [FighterId, FighterId]) => void
   unlocked: readonly FighterId[]
+  /** Побеждённые: часть из них ещё ждёт входа. */
+  beaten: readonly FighterId[]
   level: Level
   setLevel: (level: Level) => void
   arena: ArenaId
@@ -34,7 +36,7 @@ function Card({ slot, id, active, onClick }: { slot: Slot; id: FighterId; active
   )
 }
 
-export function Select({ pair, setPair, unlocked, level, setLevel, arena, setArena, onReady, onBack }: SelectProps) {
+export function Select({ pair, setPair, unlocked, beaten, level, setLevel, arena, setArena, onReady, onBack }: SelectProps) {
   const [slot, setSlot] = useState<Slot>('me')
   const [me, opp] = pair
   return (
@@ -46,7 +48,7 @@ export function Select({ pair, setPair, unlocked, level, setLevel, arena, setAre
             chosen={slot === 'me' ? me : opp}
             // Играть можно открытым, соперником — любым из той же группы.
             state={(id) => {
-              if (slot === 'me') return access(id, unlocked)
+              if (slot === 'me') return access(id, unlocked, beaten)
               const a = access(id, [id])
               return a === 'ready' && FIGHTERS[me].division !== FIGHTERS[id].division ? 'off' : a
             }}

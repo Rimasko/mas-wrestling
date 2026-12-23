@@ -5,10 +5,13 @@ const KEYS: Record<string, Action> = {
   KeyA: 'left', KeyD: 'right', ArrowLeft: 'left', ArrowRight: 'right', KeyJ: 'pull', KeyK: 'jerk', KeyL: 'brace',
 }
 
+/** В полях ввода эти клавиши печатают буквы и двигают курсор. */
+const typing = (e: Event) => e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]') !== null
+
 export function bindKeyboard(target: Window, input: InputState): () => void {
   const down = (e: KeyboardEvent) => {
     const action = KEYS[e.code]
-    if (!action || e.ctrlKey || e.metaKey || e.altKey) return
+    if (!action || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return
     e.preventDefault()
     if (!e.repeat) input.press(action, e.code)
   }

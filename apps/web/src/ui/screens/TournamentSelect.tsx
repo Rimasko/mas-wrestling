@@ -11,9 +11,11 @@ import { cupTitle } from '../text.ts'
 import { Screen } from './Screen.tsx'
 
 /** Выбор бойца и уровня перед турниром: боец определяет сетку и круг соперников. */
-export function TournamentSelect({ preferred, unlocked, level, setLevel, onStart, onBack }: {
+export function TournamentSelect({ preferred, unlocked, beaten, level, setLevel, onStart, onBack }: {
   preferred: FighterId
   unlocked: readonly FighterId[]
+  /** Побеждённые: часть из них ещё ждёт входа. */
+  beaten: readonly FighterId[]
   level: Level
   setLevel: (level: Level) => void
   onStart: (fighter: FighterId) => void
@@ -30,7 +32,7 @@ export function TournamentSelect({ preferred, unlocked, level, setLevel, onStart
           <FighterInfo id={fighter} />
         </div>
         <div className="middle">
-          <FighterGrid chosen={fighter} state={(id) => access(id, unlocked)} onPick={setFighter} />
+          <FighterGrid chosen={fighter} state={(id) => access(id, unlocked, beaten)} onPick={setFighter} />
           <div className="segmented" role="group" aria-label="Уровень">
             {LEVEL_NAMES.map(([id, label]) => (
               <button key={id} aria-pressed={id === level} onClick={() => setLevel(id)}>{label}</button>

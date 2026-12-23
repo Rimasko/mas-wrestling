@@ -57,12 +57,12 @@ test('вызов чемпиону: от выбора бойца до награ�
   await expect(heading(page, 'Вызов чемпиону')).toBeVisible()
   await toPlatform(page)
   await match(page, true)
-  await expect(page.getByText('Открыт боец: Дьулуур.')).toBeVisible()
+  await expect(page.getByText('Боец побеждён: Дьулуур. Откроется, когда появится вход.')).toBeVisible()
   await expect(page.getByText(/Очки за турнир: \d+/)).toBeVisible()
   await button(page, 'Награждение').click()
   await expect(heading(page, 'Победитель кубка')).toBeVisible()
   await expect(page.getByText('новый чемпион')).toBeVisible()
-  await expect(page.getByText('Открыт боец: Дьулуур')).toBeVisible()
+  await expect(page.getByText('Боец побеждён: Дьулуур')).toBeVisible()
   await button(page, 'В таблицу').click()
   await expect(page.locator('.board tbody tr')).toHaveCount(1)
   await expect(page.locator('.board tbody tr')).toContainText('Кубок')
@@ -74,7 +74,8 @@ test('вызов чемпиону: от выбора бойца до награ�
   await button(page, '‹ Назад').click()
   await expect(button(page, 'Продолжить турнир')).toBeHidden()
   await button(page, 'Свободный бой').click()
-  await expect(button(page, 'Дьулуур')).toBeEnabled()
+  // Гостю победа только запоминается.
+  await expect(button(page, 'Дьулуур — побеждён, откроется после входа')).toBeDisabled()
   expect((await saved(page)).finished[0].champion).toBe(true)
 })
 
@@ -96,7 +97,7 @@ test('проигрыш: одна переигровка, потом турнир
   expect([current, finished.length, finished[0].champion]).toEqual([null, 1, false])
 })
 
-test('перезагрузка посреди поединка: брошенная схватка проиграна, счёт сохранён', async ({ page }) => {
+test('перезагрузка посреди схватки: она не состоялась, счёт прежний', async ({ page }) => {
   await startTournament(page)
   await toPlatform(page)
   await bout(page, true)
@@ -109,13 +110,13 @@ test('перезагрузка посреди поединка: брошенна
   await phase(page, 'live')
   await reload(page)
   await enter(page)
-  await expect(page.getByText('Прерванная схватка засчитана')).toBeVisible()
+  await expect(page.getByText('Схватка прервана и не состоялась')).toBeVisible()
   await expect(page.locator('.menu nav button').first()).toHaveText('Продолжить турнир')
   await button(page, 'Продолжить турнир').click()
-  await expect(page.getByText('Счёт поединка 1 : 1.')).toBeVisible()
+  await expect(page.getByText('Счёт поединка 1 : 0.')).toBeVisible()
   await toPlatform(page)
   await expect(page.locator('.panel .wins')).toHaveText(['', ''])
-  expect(await page.evaluate('window.__mas.game.getSnapshot().match.score')).toEqual([1, 1])
+  expect(await page.evaluate('window.__mas.game.getSnapshot().match.score')).toEqual([1, 0])
 })
 
 test('сдача в паузе проигрывает поединок, новый турнир и стирание переспрашивают', async ({ page }) => {
@@ -150,7 +151,7 @@ const inject = async (page: Page) => {
     deviceId: 'e2e',
     current: {
       id: 'e2e', division: 'men', level: 'normal', fighter: 'ayaal', seed: 5, updatedAt: 0,
-      roster: ['ayaal', 'dyuluur', 'aisen', 'keskil', 'timir', 'sandal'], matches: [], bouts: [],
+      roster: ['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal'], matches: [], bouts: [],
     },
   })))
   await reload(page)

@@ -7,7 +7,7 @@ import { emptyText } from '../src/ui/screens/Board.tsx'
 import { Bracket } from '../src/ui/screens/Bracket.tsx'
 import { cupTitle, points } from '../src/ui/text.ts'
 
-const MEN: FighterId[] = ['ayaal', 'dyuluur', 'aisen', 'keskil', 'timir', 'sandal']
+const MEN: FighterId[] = ['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal']
 
 function draw(roster: FighterId[], wins: number) {
   const html = renderToStaticMarkup(createElement(Bracket, {

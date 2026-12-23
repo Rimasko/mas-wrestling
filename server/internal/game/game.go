@@ -3,7 +3,7 @@ package game
 
 // Fighters — id бойцов и их сетка.
 var Fighters = map[string]string{
-	"ayaal": "men", "dyuluur": "men", "aisen": "men", "keskil": "men", "timir": "men", "sandal": "men",
+	"ayaal": "men", "dyuluur": "men", "aisen": "men", "keskil": "men", "ivan": "men", "sandal": "men",
 	"tuyaara": "women", "sardaana": "women",
 }
 

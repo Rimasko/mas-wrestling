@@ -8,7 +8,7 @@ import { fromBits, toBits } from '../src/bits.ts'
 // Динамический импорт: replay.ts сам читает recording.ts, а тот в первый раз может ещё не существовать.
 const { replay } = await import('../src/replay.ts')
 
-const BOUTS: [number, FighterId, FighterId][] = [[11, 'ayaal', 'dyuluur'], [2024, 'aisen', 'timir'], [777, 'tuyaara', 'sardaana']]
+const BOUTS: [number, FighterId, FighterId][] = [[11, 'ayaal', 'dyuluur'], [2024, 'aisen', 'ivan'], [777, 'tuyaara', 'sardaana']]
 
 const runs = (bits: number[]) => {
   const out: [number, number][] = []

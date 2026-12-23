@@ -4,10 +4,12 @@ import { Portrait } from '../Portrait.tsx'
 import { past, points } from '../text.ts'
 
 /** Награждение: сцена с бойцом и масом над головой остаётся видна, снизу — кубок и очки. */
-export function Award({ fighter, score, unlocked, newChampion, onBoard, onMenu }: {
+export function Award({ fighter, score, beaten, note, newChampion, onBoard, onMenu }: {
   fighter: FighterId
   score: number
-  unlocked: FighterId[]
+  /** Побеждённые этой победой и подпись к ним: открыт или ждёт входа. */
+  beaten: FighterId[]
+  note: (id: FighterId) => string
   /** Айаал одолел чемпиона — об этом две отдельные строки. */
   newChampion: boolean
   onBoard: () => void
@@ -16,10 +18,10 @@ export function Award({ fighter, score, unlocked, newChampion, onBoard, onMenu }
   return (
     <div className="screen award">
       <div className="plate">
-        {unlocked.map((id) => (
+        {beaten.map((id) => (
           <figure key={id}>
             <Portrait id={id} />
-            <figcaption>Открыт боец: {FIGHTERS[id].name}</figcaption>
+            <figcaption>{note(id)}</figcaption>
           </figure>
         ))}
         <div>

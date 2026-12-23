@@ -5,7 +5,7 @@ import { PAIRS, pairShare } from '../scripts/pairs.ts'
 import { idle, toLive } from './helpers.ts'
 
 it('восемь бойцов, шесть мужчин и две женщины', () => {
-  expect(FIGHTER_IDS).toEqual(['ayaal', 'dyuluur', 'aisen', 'keskil', 'timir', 'sandal', 'tuyaara', 'sardaana'])
+  expect(FIGHTER_IDS).toEqual(['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal', 'tuyaara', 'sardaana'])
   expect(FIGHTER_IDS.filter((id) => FIGHTERS[id].division === 'women')).toEqual(['tuyaara', 'sardaana'])
   for (const id of FIGHTER_IDS) expect(FIGHTERS[id].id).toBe(id)
   expect(PAIRS).toHaveLength(16)
@@ -37,7 +37,7 @@ it('вероятности после множителей остаются ве
 })
 it('соперник-боец выдаёт нажатия', () => {
   const s = toLive()
-  const ai = createFighterAi(1, 'timir', 'hard', 1, 'final')
+  const ai = createFighterAi(1, 'ivan', 'hard', 1, 'final')
   let pulled = false
   for (let i = 0; i < 60; i++) pulled ||= ai.decide(s).pull !== idle.pull
   expect(pulled).toBe(true)

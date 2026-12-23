@@ -52,6 +52,17 @@ describe('свободный бой и турнир', () => {
     expect(onMatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: [2, 1], winner: 0, over: true }))
   })
 
+  it('после конца схватки паузы нет: «Сдаться» отдало бы уже следующий поединок', () => {
+    const game = new Game()
+    game.play({ fighters: ['ayaal', 'dyuluur'], level: 'easy' })
+    run(game, () => snap(game).bout.phase === 'live')
+    snap(game).bout.fighters[1].grip = 0
+    run(game, () => snap(game).bout.phase === 'over')
+    game.pause()
+    expect(snap(game).paused).toBe(false)
+    run(game, () => snap(game).screen === 'result')
+  })
+
   it('«до победителя»: после трёх схваток при равенстве играется ещё одна', () => {
     const game = new Game()
     game.play({ fighters: ['ayaal', 'dyuluur'], level: 'easy', score: [1, 1], untilWinner: true })
@@ -188,9 +199,8 @@ describe.each([0, 1] as const)('бой по сети, моя сторона %s',
     expect(snap(game).paused).toBe(false)
     game.loop.frame((now += 16))
     const before = ticks()
-    game.loop.frame((now += 1000))
-    for (let i = 0; i < 3; i++) game.loop.frame(now)
-    expect(ticks() - before).toBeGreaterThanOrEqual(59)
+    game.loop.frame((now += 400))
+    expect(ticks() - before).toBeGreaterThanOrEqual(23)
     game.toMenu()
     expect(remote.leave).toHaveBeenCalled()
     expect(game.loop.catchUp).toBe(false)

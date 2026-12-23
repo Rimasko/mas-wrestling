@@ -81,7 +81,7 @@ export function createAi(side: Side, level: Level, seed: number, override: Parti
       const me = s.fighters[side]
       const past = look(s)
       // «Чэ!» соперник тоже слышит с задержкой, поэтому не фальстартует.
-      if (s.phase !== 'live' || past.phase !== 'live') return IDLE
+      if (s.phase !== 'live' || past.phase !== 'live') return { ...IDLE }
 
       think -= DT
       if (think > 0) return { ...hold, jerk: false, step: 0 }

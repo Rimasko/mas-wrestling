@@ -1,7 +1,7 @@
 import { FIGHTER_IDS, FIGHTERS } from 'bout'
 import type { BoutState, FighterId, Level } from 'bout'
 import {
-  applySync, loadProgress, newProgress, nextBout, recordTournamentBout, saveProgress, STAGES, startTournament,
+  applySync, loadProgress, newProgress, nextBout, parseProgress, PROGRESS_KEY, recordTournamentBout, saveProgress, STAGES, startTournament,
 } from 'tournament'
 import type { BoutOutcome, BoutRecord, CurrentTournament, KeyValue, Progress, SyncResponse } from 'tournament'
 import type { Fight } from './game.ts'
@@ -33,27 +33,44 @@ export interface CareerState {
   progress: Progress
   /** Что дала последняя записанная схватка турнира. */
   outcome: BoutOutcome | null
-  /** Последней записана схватка, брошенная закрытой вкладкой: об этом надо сказать игроку. */
+  /** Прошлую схватку прервала закрытая вкладка: она не состоялась, и об этом надо сказать игроку. */
   interrupted: boolean
 }
 
 const liveMark = (c: CurrentTournament): string => `${c.id}:${c.matches.length}:${c.bouts.length}`
-/** Засчитанное поражение без боя: сдача или брошенная схватка. */
+/** Засчитанное поражение без боя: сдача. */
 const FORFEIT: BoutRecord = { winner: 1, reason: 'pulled', seconds: 0, warnings: [0, 0] }
 
 /** Прогресс игрока и ход турнира: единственное место, где они меняются и сохраняются. */
 export class Career {
   private state: CareerState
   private listeners = new Set<() => void>()
+  /** Схватка, которая идёт сейчас. */
+  private live = ''
 
   constructor(
     private storage: KeyValue | null = browserStorage(),
     private available: readonly FighterId[] = FIGHTER_IDS.filter(hasModel),
   ) {
-    this.state = { progress: loadProgress(storage, newId), outcome: null, interrupted: false }
+    const progress = loadProgress(storage, newId)
+    // Прерванная схватка не считается: счёт прежний, начнётся она заново.
+    const interrupted = progress.current !== null && this.read() === liveMark(progress.current)
+    this.state = { progress, outcome: null, interrupted }
+    this.mark('')
     // Сразу сохраняем, чтобы выданный deviceId не менялся от запуска к запуску.
     saveProgress(storage, this.state.progress)
-    this.forfeitAbandoned()
+    // Вторая вкладка пишет тот же прогресс целиком: берём её запись, иначе следующая наша её затрёт.
+    if (storage && typeof window !== 'undefined') {
+      window.addEventListener('storage', (e) => {
+        if (e.key === PROGRESS_KEY && e.newValue !== null) this.reload(parseProgress(e.newValue, newId))
+      })
+    }
+  }
+
+  /** Прогресс из другой вкладки: уже сохранён, писать его снова незачем. */
+  private reload(progress: Progress): void {
+    this.state = { ...this.state, progress }
+    for (const fn of this.listeners) fn()
   }
 
   subscribe = (fn: () => void) => {
@@ -91,8 +108,17 @@ export class Career {
       warnings: next.match.warnings,
       seed: next.seed,
       untilWinner: true,
-      onStart: () => this.mark(liveMark(c)),
-      onBout: (_, bout) => this.record(bout),
+      onStart: () => {
+        this.live = liveMark(c)
+        this.mark(this.live)
+        if (this.state.interrupted) this.set({ ...this.state, interrupted: false })
+      },
+      onBout: (_, bout) => {
+        this.live = ''
+        // Турнир могла сменить другая вкладка: чужому поединку этот итог не засчитываем.
+        const now = this.state.progress.current
+        if (now && liveMark(now) === liveMark(c)) this.record(bout)
+      },
       // Пустой, но нужен: по нему игра отличает турнир от свободного боя.
       onMatch: () => {},
     }
@@ -101,22 +127,33 @@ export class Career {
   record(bout: BoutState): void {
     this.write({
       winner: bout.winner, reason: bout.reason!, seconds: bout.t, warnings: [bout.warnings[0], bout.warnings[1]],
-    }, false)
+    })
   }
 
   /** «Сдаться»: проигран весь поединок, иначе сдача была бы дешёвым способом начать схватку заново. */
   surrender(): void {
     const start = this.state.progress.current
     if (!start) return
+    this.live = ''
     const before = start.matches.length
     while (this.state.progress.current?.id === start.id && this.state.progress.current.matches.length === before) {
-      this.write(FORFEIT, false)
+      this.write(FORFEIT)
     }
   }
 
   /** Слияние с ответом сервера после переноса в аккаунт. */
   merge(response: SyncResponse, accountId: string): void {
-    this.set({ ...this.state, progress: applySync(this.state.progress, response, accountId) })
+    const { progress } = this.state
+    const next = applySync(progress, response, accountId)
+    // Посреди схватки турнир не подменяем: её итог достался бы другому поединку.
+    const { current } = progress
+    if (current && this.live === liveMark(current)) next.current = current
+    this.set({ ...this.state, progress: next })
+  }
+
+  /** Аккаунт удалён: записи снова ничьи и переедут в следующий. */
+  disown(): void {
+    this.set({ ...this.state, progress: { ...this.state.progress, owner: null } })
   }
 
   /** «Стереть прогресс»: всё, кроме настроек. */
@@ -125,17 +162,10 @@ export class Career {
     this.set({ progress: newProgress(this.state.progress.deviceId), outcome: null, interrupted: false })
   }
 
-  /** Закрыли вкладку посреди схватки — она проиграна, иначе это бесконечные попытки. */
-  private forfeitAbandoned(): void {
-    const c = this.state.progress.current
-    if (c && this.read() === liveMark(c)) this.write(FORFEIT, true)
-  }
-
-  private write(bout: BoutRecord, interrupted: boolean): void {
+  private write(bout: BoutRecord): void {
     const outcome = recordTournamentBout(this.state.progress, bout, Date.now())
     if (!outcome) return
-    this.set({ progress: outcome.progress, outcome, interrupted })
-    // Пометку снимаем после сохранения: обратный порядок подарил бы попытку при обрыве между ними.
+    this.set({ progress: outcome.progress, outcome, interrupted: false })
     this.mark('')
   }
 

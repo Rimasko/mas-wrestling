@@ -13,7 +13,7 @@ const bout = (winner: Side): BoutState => Object.assign(createBout(1), { winner,
 /** Выиграть или проиграть поединок целиком: две схватки подряд. */
 const match = (career: Career, winner: Side) => { career.record(bout(winner)); career.record(bout(winner)) }
 
-const MEN: FighterId[] = ['ayaal', 'dyuluur', 'aisen', 'keskil', 'timir', 'sandal']
+const MEN: FighterId[] = ['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'sandal']
 
 describe('прогресс и ход турнира', () => {
   it('без хранилища и с запрещённым хранилищем турнир идёт', () => {
@@ -68,15 +68,46 @@ describe('прогресс и ход турнира', () => {
     expect([after.fighters, after.seed]).toEqual([before.fighters, before.seed])
   })
 
-  it('брошенная посреди схватки засчитывается один раз', () => {
+  it('прерванная схватка не считается и начинается заново', () => {
     const storage = memory()
     const career = new Career(storage)
     career.start('ayaal', 'easy')
     career.fight()!.onStart!()
     const again = new Career(storage)
     expect(again.getSnapshot().interrupted).toBe(true)
-    expect(again.fight()!.score).toEqual([0, 1])
-    expect(new Career(storage).fight()!.score).toEqual([0, 1])
+    expect(again.getSnapshot().progress.current!.replayUsed).toBe(false)
+    expect([again.fight()!.score, again.fight()!.seed]).toEqual([career.fight()!.score, career.fight()!.seed])
+    again.fight()!.onStart!()
+    expect(again.getSnapshot().interrupted).toBe(false)
+  })
+
+  it('прогресс из другой вкладки не затирается', () => {
+    const storage = memory()
+    const [a, b] = [new Career(storage), new Career(storage)]
+    b.start('ayaal', 'easy')
+    match(b, 0)
+    window.dispatchEvent(new StorageEvent('storage', { key: PROGRESS_KEY, newValue: storage.data.get(PROGRESS_KEY)! }))
+    a.start('ayaal', 'easy')
+    const saved = JSON.parse(storage.data.get(PROGRESS_KEY)!)
+    expect([saved.finished.length, saved.unlocked.includes('dyuluur')]).toEqual([1, true])
+  })
+
+  it('ответ сервера посреди схватки не подменяет турнир', () => {
+    const career = new Career(memory())
+    career.start('ayaal', 'easy')
+    const fight = career.fight()!
+    const { current } = career.getSnapshot().progress
+    const response = { accepted: [], skipped: [], unlocked: [], current: { ...current!, id: 'other', updatedAt: Date.now() + 1000 } }
+    fight.onStart!()
+    career.merge(response, 'u1')
+    expect(career.getSnapshot().progress.current!.id).toBe(current!.id)
+    fight.onBout!(undefined as never, bout(0))
+    expect(career.fight()!.score).toEqual([1, 0])
+    career.merge(response, 'u1')
+    expect(career.getSnapshot().progress.current!.id).toBe('other')
+    // Итог схватки прежнего турнира новому не достаётся.
+    fight.onBout!(undefined as never, bout(0))
+    expect(career.fight()!.score).toEqual([0, 0])
   })
 
   it('доигранная схватка пометку снимает, не начатая — не ставит', () => {
@@ -111,7 +142,7 @@ describe('прогресс и ход турнира', () => {
     match(career, 0)
     career.erase()
     const saved = JSON.parse(storage.data.get(PROGRESS_KEY)!)
-    expect([saved.unlocked, saved.finished, saved.current]).toEqual([['ayaal', 'tuyaara'], [], null])
+    expect([saved.unlocked, saved.finished, saved.current]).toEqual([['ayaal', 'aisen', 'tuyaara'], [], null])
   })
 
   it('игра продолжает поединок с переданными счётом, предупреждениями и seed', () => {
