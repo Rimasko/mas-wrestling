@@ -48,10 +48,10 @@
 
 /* Заставка */
 .sheet.splash { gap: 6px; background: var(--night) url('../assets/ui/splash.webp') center / cover no-repeat; }
-h1 { font-size: clamp(56px, 22vh, 150px); line-height: 1; color: var(--birch); text-shadow: 0 5px 0 var(--bark), 0 10px 24px rgb(0 0 0 / 0.6); letter-spacing: 0.06em; }
-.ornament { width: clamp(64px, 20vh, 140px); height: auto; aspect-ratio: 1; }
+h1 { font-size: clamp(56px, calc(var(--vh) * 22), 150px); line-height: 1; color: var(--birch); text-shadow: 0 5px 0 var(--bark), 0 10px 24px rgb(0 0 0 / 0.6); letter-spacing: 0.06em; }
+.ornament { width: clamp(64px, calc(var(--vh) * 20), 140px); height: auto; aspect-ratio: 1; }
 .subtitle { font: 700 20px var(--display); text-transform: uppercase; letter-spacing: 0.2em; }
-.progress { width: min(260px, 60vw); height: 10px; background: rgb(255 255 255 / 0.15); clip-path: var(--cut); }
+.progress { width: min(260px, calc(var(--vw) * 60)); height: 10px; background: rgb(255 255 255 / 0.15); clip-path: var(--cut); }
 .progress i { display: block; height: 100%; background: var(--gold); transform-origin: left; transition: transform 0.2s; }
 .start { min-height: 48px; display: grid; place-content: center; padding: 0 24px; background: none; font-size: 18px; font-weight: 700; color: var(--snow); text-shadow: 0 2px 4px #000; }
 /* Нажать можно в любом месте заставки. */
@@ -61,8 +61,8 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 /* Главное меню: кнопки слева, арена видна справа. */
 .menu { position: absolute; inset: 0; display: flex; overflow: auto; padding: var(--t) var(--r) var(--b) var(--l); background: linear-gradient(90deg, var(--night) 17%, rgb(14 21 34 / 0.75) 34%, transparent 58%); }
 .menu .content { margin: auto; height: 100%; align-items: flex-start; justify-content: safe center; }
-.menu h1 { font-size: clamp(56px, 20vh, 130px); margin-bottom: 8px; }
-.menu nav { display: grid; gap: 8px; width: min(280px, 40vw); }
+.menu h1 { font-size: clamp(56px, calc(var(--vh) * 20), 130px); margin-bottom: 8px; }
+.menu nav { display: grid; gap: 8px; width: min(280px, calc(var(--vw) * 40)); }
 .menu nav .btn { min-height: 48px; text-align: left; font-size: 17px; }
 .menu nav .btn.primary { min-height: 60px; font: 700 24px var(--display); text-transform: uppercase; }
 .menu .gear { position: absolute; top: 0; right: 0; min-width: 48px; width: 48px; padding: 0 0 4px; display: grid; place-content: center; }
@@ -76,7 +76,7 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .help { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; margin: 0; max-width: 760px; text-align: left; font-size: 14px; }
 .help div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; align-items: baseline; }
 .help dt { font-weight: 700; white-space: nowrap; color: var(--birch); } .help dd { margin: 0; }
-@media (max-width: 640px) { .help { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { html:not([data-turn]) .help { grid-template-columns: 1fr; } }
 
 /* Выбор бойца */
 .picker { display: grid; grid-template-columns: minmax(150px, 220px) auto minmax(150px, 220px); gap: 10px; justify-content: center; align-items: center; width: 100%; }
@@ -86,7 +86,7 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 }
 .card.me { border-top: 4px solid var(--blue); } .card.opp { border-top: 4px solid var(--red); }
 .card[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--gold), inset 0 -4px 0 var(--bark); }
-.card .portrait { width: clamp(84px, 24vh, 180px); }
+.card .portrait { width: clamp(84px, calc(var(--vh) * 24), 180px); }
 .card b { font: 700 22px var(--display); text-transform: uppercase; }
 .card small, .group small { font-size: 12px; color: var(--rime); }
 .card .role { font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -100,10 +100,10 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .sheet.select { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 .grids { display: flex; gap: 12px; }
 .group { display: flex; flex-direction: column; gap: 2px; line-height: 1.2; }
-.group .grid { display: grid; gap: 6px; grid-template-columns: repeat(3, clamp(62px, 8vw, 96px)); }
-.group.women .grid { grid-template-columns: clamp(62px, 8vw, 96px); }
+.group .grid { display: grid; gap: 6px; grid-template-columns: repeat(3, clamp(62px, calc(var(--vw) * 8), 96px)); }
+.group.women .grid { grid-template-columns: clamp(62px, calc(var(--vw) * 8), 96px); }
 .tile {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; height: clamp(60px, 16vh, 112px); padding: 0 0 3px;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; height: clamp(60px, calc(var(--vh) * 16), 112px); padding: 0 0 3px;
   background: var(--bark) url('../assets/ui/panel.webp'); background-size: 256px; clip-path: var(--cut); box-shadow: inset 0 0 0 2px var(--bark); font-size: 12px;
 }
 .tile .portrait { flex: 1; min-height: 0; width: 100%; }
@@ -129,8 +129,8 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .half { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 4px; padding: var(--t) var(--r) 56px var(--l); text-align: center; }
 .half.side0 { background: linear-gradient(135deg, #1b4fa8, #0e1f42); animation: from-left 0.25s ease-out; }
 .half.side1 { background: linear-gradient(225deg, #a12a26, #3d1214); animation: from-right 0.25s ease-out; }
-.half .portrait { width: clamp(150px, 48vh, 420px); }
-.half h2 { font-size: clamp(32px, 11vh, 72px); }
+.half .portrait { width: clamp(150px, calc(var(--vh) * 48), 420px); }
+.half h2 { font-size: clamp(32px, calc(var(--vh) * 11), 72px); }
 .vs { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 6px 18px 10px; clip-path: var(--cut); background: var(--birch) url('../assets/ui/birch.webp'); background-size: 256px; box-shadow: inset 0 -4px 0 var(--bark); color: var(--ink); font: 700 26px var(--display); text-transform: uppercase; }
 .versus .subtitle { position: absolute; left: 0; right: 0; bottom: max(16px, var(--b)); text-align: center; letter-spacing: 0.08em; font-size: 18px; }
 .skip { position: absolute; inset: 0; width: 100%; background: none; }
@@ -143,35 +143,35 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 /* Турнир: выбор бойца, сетка, награждение, таблица, переспрос. */
 .solo .picker { grid-template-columns: minmax(150px, 220px) auto; }
 .note { font-size: 13px; color: var(--rime); text-wrap: balance; }
-.menu .notice { width: min(280px, 40vw); margin-top: 6px; font-size: 13px; color: var(--gold); }
+.menu .notice { width: min(280px, calc(var(--vw) * 40)); margin-top: 6px; font-size: 13px; color: var(--gold); }
 
 .sheet.bracket, .sheet.board { padding-top: max(4px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 .bracket .content { gap: 4px; }
 .foot { display: flex; gap: 12px; align-items: center; justify-content: center; text-align: left; }
 .foot p { line-height: 1.25; }
-.rounds { display: flex; gap: clamp(14px, 3vw, 40px); justify-content: center; align-items: stretch; width: 100%; }
-.round { display: flex; flex-direction: column; gap: 2px; flex: 0 1 180px; min-height: clamp(150px, 56vh, 420px); }
+.rounds { display: flex; gap: clamp(14px, calc(var(--vw) * 3), 40px); justify-content: center; align-items: stretch; width: 100%; }
+.round { display: flex; flex-direction: column; gap: 2px; flex: 0 1 180px; min-height: clamp(150px, calc(var(--vh) * 56), 420px); }
 .pairs { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 4px; }
 .round small { font-size: 12px; color: var(--ice); }
 .pair { position: relative; display: grid; gap: 2px; }
 /* Ветка к следующему кругу. */
 .pair::after { content: ''; position: absolute; left: 100%; top: 25%; bottom: 25%; width: 8px; border: solid var(--bark); border-width: 2px 2px 2px 0; }
 .pair.mine::after { border-color: var(--gold); }
-.cell { display: flex; align-items: center; gap: 6px; height: clamp(24px, 6.6vh, 48px); padding: 0 8px 0 2px; background: var(--panel); clip-path: var(--cut); font-size: 13px; text-align: left; }
+.cell { display: flex; align-items: center; gap: 6px; height: clamp(24px, calc(var(--vh) * 6.6), 48px); padding: 0 8px 0 2px; background: var(--panel); clip-path: var(--cut); font-size: 13px; text-align: left; }
 .cell .portrait { height: 100%; flex: none; }
 .cell.mine { background: #3a2f17; box-shadow: inset 0 0 0 2px var(--gold); font-weight: 700; }
 .cell.out { opacity: 0.4; }
 .cell .empty { padding-left: 6px; color: var(--rime); }
-.trophy { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: clamp(56px, 10vw, 120px); }
+.trophy { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: clamp(56px, calc(var(--vw) * 10), 120px); }
 .trophy img { width: 100%; aspect-ratio: 1; object-fit: contain; mix-blend-mode: screen; }
 .trophy b { font: 700 16px var(--display); text-transform: uppercase; color: var(--gold); }
 
 .award { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-start; padding: var(--t) var(--r) var(--b) var(--l); pointer-events: none; }
-.plate { display: flex; gap: 12px; align-items: center; max-width: min(46vw, 440px); padding: 10px 14px 14px; background: var(--panel); clip-path: var(--cut); box-shadow: inset 0 -4px 0 var(--bark); pointer-events: auto; }
+.plate { display: flex; gap: 12px; align-items: center; max-width: min(calc(var(--vw) * 46), 440px); padding: 10px 14px 14px; background: var(--panel); clip-path: var(--cut); box-shadow: inset 0 -4px 0 var(--bark); pointer-events: auto; }
 .plate h2 { font-size: 26px; color: var(--gold); }
 .plate .row { justify-content: flex-start; margin-top: 8px; }
 .plate .btn { min-width: 88px; padding-inline: 10px; }
-.plate figure { margin: 0; width: clamp(64px, 18vh, 96px); flex: none; text-align: center; font-size: 12px; }
+.plate figure { margin: 0; width: clamp(64px, calc(var(--vh) * 18), 96px); flex: none; text-align: center; font-size: 12px; }
 .plate figure .portrait { width: 100%; }
 
 .board table { width: min(100%, 720px); border-collapse: collapse; font-size: 14px; }
@@ -183,7 +183,7 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 
 /* Углы рамки на «против»: левый верхний и правый верхний. */
 .versus::before, .versus::after {
-  content: ''; position: absolute; top: var(--t); width: clamp(48px, 14vh, 96px); aspect-ratio: 1; z-index: 1;
+  content: ''; position: absolute; top: var(--t); width: clamp(48px, calc(var(--vh) * 14), 96px); aspect-ratio: 1; z-index: 1;
   background: url('../assets/ui/corner.webp') center / contain no-repeat; pointer-events: none;
 }
 .versus::before { left: var(--l); }
@@ -215,7 +215,7 @@ b.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .online .picker .middle { min-width: 220px; }
 .card .state { font-size: 14px; color: var(--gold); }
 /* Над карточками ещё ссылка: на низком телефоне портрет поменьше. */
-.online .card .portrait { width: clamp(64px, 17vh, 150px); }
+.online .card .portrait { width: clamp(64px, calc(var(--vh) * 17), 150px); }
 .menu .login { position: absolute; top: 0; right: 60px; min-width: 80px; }
 .menu .login:has(~ .full) { right: 112px; }
 .net { position: absolute; left: 50%; bottom: var(--b); transform: translateX(-50%); padding: 3px 10px; background: var(--panel); clip-path: var(--cut); font-size: 12px; white-space: nowrap; pointer-events: none; }
@@ -225,12 +225,13 @@ b.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board tfoot tr { background: #3a2f17; }
 /* С пятью пунктами меню на низком телефоне логотипу тесно. */
 @media (max-height: 420px) { .menu h1 { font-size: 52px; } }
+[data-turn] .menu h1 { font-size: 52px; }
 
 @keyframes slide { from { transform: translateX(24px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes from-left { from { transform: translateX(-100%); } }
 @keyframes from-right { from { transform: translateX(100%); } }
-@keyframes fall { to { transform: translate(24px, 105vh); } }
+@keyframes fall { to { transform: translate(24px, calc(var(--vh) * 105)); } }
 @media (prefers-reduced-motion: reduce) {
   .screen, .half.side0, .half.side1 { animation-name: fade; }
   .versus { animation: none; }

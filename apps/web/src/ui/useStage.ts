@@ -9,6 +9,7 @@ import type { Game } from '../game.ts'
 import type { ArenaId } from '../scene/arenas/index.ts'
 import { createBoutView } from '../scene/view.ts'
 import type { BoutView, Quality } from '../scene/view.ts'
+import { syncTurn } from './turn.ts'
 import { savedArena, savedQuality, savedSound } from './prefs.ts'
 
 export interface StageProps {
@@ -61,7 +62,7 @@ export function useStage(game: Game, canvas: RefObject<HTMLCanvasElement | null>
       audio.current?.track.onFrame(s, dt)
     }
     game.onEvents.add(v.onEvent)
-    const resize = () => v.resize(window.innerWidth, window.innerHeight)
+    const resize = () => v.resize(...syncTurn())
     resize()
     window.addEventListener('resize', resize)
     let raf = requestAnimationFrame(function frame(now) {

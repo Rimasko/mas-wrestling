@@ -82,7 +82,7 @@ export function App({ game, career, account, resumed }: {
   const [boardTab, setBoardTab] = useState<BoardTab>('winners')
   const [quality, setQuality] = useState(savedQuality)
   const [sound, setSound] = useState(savedSound)
-  const { portrait, held } = useInterrupts(game)
+  const { held } = useInterrupts(game)
   const { config, me, notice: accountNotice } = useSyncExternalStore(account.subscribe, account.getSnapshot)
   const [invite, setInvite] = useState<Invite | null>(() => parseRoomHash(location.hash))
   const [room, setRoom] = useState(resumed)
@@ -467,7 +467,6 @@ export function App({ game, career, account, resumed }: {
       )}
       {question && <Confirm question={question} onClose={() => setQuestion(null)} />}
 
-      {portrait && <div className="sheet solid"><h2>Поверните телефон</h2><p className="lead">Игра идёт горизонтально.</p></div>}
       {failed && <div className="sheet solid"><h2>3D не запустилось</h2><p className="lead">Включите аппаратное ускорение или откройте игру в другом браузере.</p></div>}
     </main>
   )

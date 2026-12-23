@@ -96,16 +96,37 @@ test('свёрнутая вкладка ставит паузу, время не
   await expect.poll(() => state(page, 's.t')).toBeGreaterThan(t as number)
 })
 
-test('вертикальный телефон просит повернуть и держит паузу', async ({ page }) => {
-  await fight(page, 'Средний')
-  await page.setViewportSize({ width: 390, height: 844 })
-  // Поворот браузер сообщает между кадрами, а первый кадр боя без видеокарты рисуется до пяти секунд.
-  await expect(page.getByText('Поверните телефон')).toBeVisible({ timeout: 20_000 })
-  const t = await state(page, 's.t')
-  await page.waitForTimeout(500)
-  expect(await state(page, 's.t')).toBe(t)
-  await page.setViewportSize({ width: 844, height: 390 })
-  await expect(page.getByRole('button', { name: 'Продолжить' })).toBeVisible()
+test.describe('экран остался вертикальным, как в браузере Instagram', () => {
+  test.use({ viewport: { width: 390, height: 720 } })
+
+  test('игра ложится набок, кнопки боя под пальцем, поворот экрана бой не прерывает', async ({ page }) => {
+    await fight(page, 'Средний')
+    await phase(page, 'live')
+    expect(await page.locator('main > canvas').evaluate((c: HTMLCanvasElement) => c.clientWidth > c.clientHeight)).toBe(true)
+    // Левый край игры — у верхнего края телефона, тяга — справа внизу, то есть внизу слева на экране.
+    const pull = (await page.locator('[data-action=pull]').boundingBox())!
+    const left = (await page.locator('[data-action=left]').boundingBox())!
+    expect(left.y).toBeLessThan(200)
+    expect(pull.y).toBeGreaterThan(520)
+    expect(pull.x).toBeLessThan(150)
+    await page.mouse.move(pull.x + pull.width / 2, pull.y + pull.height / 2)
+    await page.mouse.down()
+    await expect.poll(() => state(page, 's.fighters[0].pulling')).toBe(true)
+    await page.mouse.up()
+    await page.setViewportSize({ width: 720, height: 390 })
+    await expect(page.locator('html')).not.toHaveAttribute('data-turn')
+    await expect(page.getByRole('heading', { name: 'Пауза' })).toBeHidden()
+  })
+
+  test('меню и выбор бойца помещаются', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Нажми, чтобы начать' }).click()
+    await page.getByRole('button', { name: 'Свободный бой' }).click()
+    const go = (await page.getByRole('button', { name: 'Готов' }).boundingBox())!
+    expect(go.x).toBeGreaterThanOrEqual(0)
+    expect(go.x + go.width).toBeLessThanOrEqual(390)
+    expect(go.y + go.height).toBeLessThanOrEqual(720)
+  })
 })
 
 test.describe('на компьютере', () => {

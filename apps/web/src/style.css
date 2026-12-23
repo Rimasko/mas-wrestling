@@ -1,4 +1,5 @@
 :root {
+  --vw: 1vw; --vh: 1vh;
   --night: #0e1522; --panel: rgb(23 34 53 / 0.8); --snow: #f2f6fa; --rime: #aeb9cc; --ice: #9fd0ff;
   --birch: #e2b97a; --bark: #6b4223; --ink: #1b120a; --blue: #2f7df6; --red: #e5433d; --gold: #f4c25b; --grass: #58c98a;
   --display: Oswald, 'Arial Narrow', sans-serif;
@@ -15,6 +16,9 @@ body {
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 main { position: fixed; inset: 0; touch-action: none; overflow: hidden; }
+/* Экран не повернулся сам, поворачиваем страницу: левый край игры — у верхнего края телефона. */
+[data-turn] { --l: max(12px, env(safe-area-inset-top)); --r: max(12px, env(safe-area-inset-bottom)); --t: max(8px, env(safe-area-inset-right)); --b: max(12px, env(safe-area-inset-left)); }
+[data-turn] main { inset: 0 auto auto calc(var(--vh) * 100); width: calc(var(--vw) * 100); height: calc(var(--vh) * 100); transform: rotate(90deg); transform-origin: 0 0; }
 main > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: transform 0.2s; }
 /* В меню арена съезжает вправо, чтобы бойцы не прятались за кнопками. */
 main.at-menu > canvas { transform: translateX(17%); }
@@ -23,14 +27,14 @@ button:disabled { cursor: default; }
 /* Обводка внутри: срез углов обрезал бы обычную. */
 button:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--gold) !important; }
 h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
-h2 { font-size: clamp(26px, 8vh, 44px); line-height: 1.15; }
+h2 { font-size: clamp(26px, calc(var(--vh) * 8), 44px); line-height: 1.15; }
 h3 { font-size: 18px; color: var(--ice); }
 p { margin: 0; }
 kbd { font: 700 11px/1 ui-monospace, Menlo, monospace; padding: 3px 6px; border-radius: 4px; background: rgb(255 255 255 / 0.16); }
 
 .hud { position: absolute; inset: 0; pointer-events: none; }
 /* Шкалы лежат прямо на сцене, без панели: игру ничто не закрывает. Тень держит текст на светлых аренах. */
-.panel { position: absolute; top: var(--t); width: min(32vw, 320px); text-shadow: 0 1px 2px #05070b, 0 0 5px #05070b, 0 0 10px rgb(5 7 11 / 0.7); }
+.panel { position: absolute; top: var(--t); width: min(calc(var(--vw) * 32), 320px); text-shadow: 0 1px 2px #05070b, 0 0 5px #05070b, 0 0 10px rgb(5 7 11 / 0.7); }
 .panel.side0 { left: var(--l); } .panel.side1 { right: var(--r); }
 .panel header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; font-family: var(--display); font-size: 17px; text-transform: uppercase; }
 .wins i { filter: drop-shadow(0 0 2px #05070b); }
@@ -48,7 +52,7 @@ kbd { font: 700 11px/1 ui-monospace, Menlo, monospace; padding: 3px 6px; border-
 .grip .fill { background: var(--gold); } .balance .fill { background: #c9d3e4; } .stamina .fill { background: var(--grass); }
 .fill.low { background: #ff6a4d; }
 
-.center { position: absolute; top: var(--t); left: 50%; transform: translateX(-50%); width: min(24vw, 230px); text-align: center; }
+.center { position: absolute; top: var(--t); left: 50%; transform: translateX(-50%); width: min(calc(var(--vw) * 24), 230px); text-align: center; }
 .time { font: 700 32px/1.1 var(--display); font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 var(--night); }
 .mas { position: relative; height: 10px; margin: 18px 0 0; border-radius: 5px; background: linear-gradient(90deg, var(--blue), #2a3345 50%, var(--red)); }
 .marker { position: absolute; top: -4px; width: 8px; height: 18px; margin-left: -4px; border-radius: 3px; background: var(--birch); box-shadow: 0 0 0 2px var(--night); }
@@ -58,7 +62,7 @@ kbd { font: 700 11px/1 ui-monospace, Menlo, monospace; padding: 3px 6px; border-
 .pops div { padding: 3px 9px; background: var(--panel); clip-path: var(--cut); animation: pop 1.1s both; }
 .call { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-family: var(--display); font-weight: 700; text-transform: uppercase; text-shadow: 0 3px 0 var(--night), 0 0 18px rgb(0 0 0 / 0.5); }
 .call.wait { font-size: 40px; color: var(--ice); } .call.warn { font-size: 30px; color: var(--gold); }
-.call.go { font-size: clamp(72px, 24vh, 150px); line-height: 1; animation: go 0.25s cubic-bezier(0.2, 1.6, 0.5, 1); }
+.call.go { font-size: clamp(72px, calc(var(--vh) * 24), 150px); line-height: 1; animation: go 0.25s cubic-bezier(0.2, 1.6, 0.5, 1); }
 @keyframes go { from { transform: scale(2); opacity: 0; } }
 @keyframes pop { from { transform: translateY(6px); opacity: 0; } 12%, 75% { transform: none; opacity: 1; } to { opacity: 0; } }
 
