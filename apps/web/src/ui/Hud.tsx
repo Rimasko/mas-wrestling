@@ -1,14 +1,18 @@
 import { useEffect, useRef } from 'react'
-import { tuning } from 'bout'
-import type { BoutEvent, BoutState, MatchState, Side } from 'bout'
+import { FIGHTERS, tuning } from 'bout'
+import type { BoutEvent, BoutState, FighterId, MatchState, Side } from 'bout'
 import type { Game } from '../game.ts'
 import { tap } from './tap.ts'
+import { past } from './text.ts'
 
 const BARS = [
   ['grip', 'Хват'],
   ['balance', 'Баланс'],
   ['stamina', 'Силы'],
 ] as const
+
+/** Сколько секунд после начала схватки звучит «Олор!», дальше — «Бэлэм!» до самого «Чэ!». */
+const SIT_TIME = 0.6
 
 function Panel({ side, name, wins }: { side: Side; name: string; wins: number }) {
   return (
@@ -33,7 +37,13 @@ function Panel({ side, name, wins }: { side: Side; name: string; wins: number })
   )
 }
 
-export function Hud({ game, match, bout }: { game: Game; match: MatchState; bout: BoutState }) {
+export function Hud({ game, match, bout, fighters }: {
+  game: Game
+  match: MatchState
+  bout: BoutState
+  fighters: readonly [FighterId, FighterId]
+}) {
+  const [me, opp] = fighters
   const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -60,8 +70,10 @@ export function Hud({ game, match, bout }: { game: Game; match: MatchState; bout
       time.textContent = s.phase === 'ready' ? '–' : String(Math.max(0, Math.ceil(tuning.TIME_LIMIT - s.t)))
       marker.style.left = `${50 - s.mas * 50}%`
       if (performance.now() > callUntil) {
-        call.textContent = s.phase === 'ready' ? 'Жди «Чэ!»' : ''
-        call.className = 'call wait'
+        // Команды только на экране: правила и момент «Чэ!» они не трогают.
+        const text = s.phase !== 'ready' ? '' : s.t < SIT_TIME ? 'Олор!' : 'Бэлэм!'
+        if (call.textContent !== text) call.textContent = text
+        if (call.className !== 'call wait') call.className = 'call wait'
       }
       raf = requestAnimationFrame(draw)
     }
@@ -82,14 +94,14 @@ export function Hud({ game, match, bout }: { game: Game; match: MatchState; bout
     }
     const onEvent = (e: BoutEvent, s: BoutState) => {
       if (e.type === 'go') shout('Чэ!', 'go', 650)
-      if (e.type === 'falseStart') shout(e.side === 0 ? 'Рано! Шаг и рывок — после «Чэ!»' : 'Соперник поспешил', 'warn', 900)
+      if (e.type === 'falseStart') shout(e.side === 0 ? 'Рано! Шаг и рывок — после «Чэ!»' : `${FIGHTERS[opp].name} ${past(opp, 'поспешил')}`, 'warn', 900)
       if (e.type === 'jerk') {
         const target = s.fighters[e.side === 0 ? 1 : 0]
         if (target.bracing) pop(e.side, 'Рывок в упор')
         else if (target.stepLeft > 0) pop(e.side, 'Рывок на шаге!')
         else pop(e.side, 'Рывок')
       }
-      if (e.type === 'cut') pop(e.side, 'Обманул!')
+      if (e.type === 'cut') pop(e.side, 'Обман!')
       if (e.type === 'edge') pop(e.side, 'Край доски')
     }
     game.onEvents.add(onEvent)
@@ -97,11 +109,11 @@ export function Hud({ game, match, bout }: { game: Game; match: MatchState; bout
       cancelAnimationFrame(raf)
       game.onEvents.delete(onEvent)
     }
-  }, [game, bout])
+  }, [game, bout, opp])
 
   return (
     <div className="hud" ref={root}>
-      <Panel side={0} name="Ты" wins={match.score[0]} />
+      <Panel side={0} name={FIGHTERS[me].name} wins={match.score[0]} />
       <div className="center">
         <div className="time">–</div>
         <div className="mas" aria-hidden="true">
@@ -109,7 +121,7 @@ export function Hud({ game, match, bout }: { game: Game; match: MatchState; bout
         </div>
         <button className="pause" {...tap(() => game.pause())} aria-label="Пауза">II</button>
       </div>
-      <Panel side={1} name="Соперник" wins={match.score[1]} />
+      <Panel side={1} name={FIGHTERS[opp].name} wins={match.score[1]} />
       <div className="pops side0" />
       <div className="pops side1" />
       <div className="call wait" role="status" />
