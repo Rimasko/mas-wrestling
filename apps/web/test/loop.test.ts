@@ -34,3 +34,12 @@ it('на паузе не тикает и не догоняет', () => {
   loop.frame(5000)
   expect(c.ticks).toBe(0)
 })
+it('в сети отставание не выбрасывается, а догоняется за несколько кадров', () => {
+  const { c, loop } = setup()
+  loop.catchUp = true
+  loop.frame(0)
+  loop.frame(2000)
+  expect(c.ticks).toBe(30)
+  for (let i = 0; i < 4; i++) loop.frame(2000)
+  expect(c.ticks).toBe(120)
+})

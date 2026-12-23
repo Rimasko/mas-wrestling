@@ -1,11 +1,14 @@
-import type { BoutEvent, BoutState, Side } from 'bout'
+import type { BoutEvent, BoutState, FighterId } from 'bout'
 import type { ArenaId } from '../scene/arenas/index.ts'
 import type { Mixer, SoundId } from './mixer.ts'
+import { VOICES } from './voices.ts'
 
 /** Решает, что и когда звучит. Web Audio не знает: этим занят микшер. */
 export interface Soundtrack {
   onEvent(e: BoutEvent, s: BoutState): void
   onFrame(s: BoutState, dt: number): void
+  /** Кто борется: [свой, соперник] — у каждого бойца свой голос. */
+  setFighters(pair: readonly [FighterId, FighterId]): void
   setArena(id: ArenaId): void
   /** В меню фон арены тише. */
   setMenu(on: boolean): void
@@ -17,12 +20,11 @@ const TORN_FALL = 0.35
 const CREAK = [1.4, 2.8]
 const CREAK_MAS = 0.35
 const BREATH = 2.6
-const CHAMPION_PITCH = 0.85
-const EFFORT: Record<Side, SoundId> = { 0: 'effort_hero', 1: 'effort_champion' }
 
 export function createSoundtrack(mixer: Pick<Mixer, 'play' | 'ambience'>, random: () => number = Math.random): Soundtrack {
   let arena: ArenaId | null = null
   let menu = false
+  let voices = [VOICES.ayaal, VOICES.dyuluur]
   /** Сколько осталось до падения после вырванного маса; меньше нуля — не ждём. */
   let fall = -1
   let creak: number | null = null
@@ -53,7 +55,7 @@ export function createSoundtrack(mixer: Pick<Mixer, 'play' | 'ambience'>, random
         case 'jerk': {
           const { bracing, stepLeft } = s.fighters[e.side === 0 ? 1 : 0]
           hit(bracing ? 'jerk_block' : stepLeft > 0 ? 'jerk_heavy' : 'jerk_hit')
-          hit(EFFORT[e.side])
+          hit(voices[e.side].effort, 1, voices[e.side].effortPitch)
           break
         }
         case 'step':
@@ -107,10 +109,13 @@ export function createSoundtrack(mixer: Pick<Mixer, 'play' | 'ambience'>, random
         }
         breath[side] -= dt
         if (breath[side] <= 1e-9) {
-          hit('breath_tired', 1, side === 1 ? CHAMPION_PITCH : 1)
+          hit('breath_tired', 1, voices[side].breathPitch)
           breath[side] = BREATH
         }
       })
+    },
+    setFighters(pair) {
+      voices = pair.map((id) => VOICES[id])
     },
     setArena(id) {
       arena = id

@@ -117,7 +117,7 @@ function Result({ game, match, bout }: { game: Game; match: MatchState; bout: Bo
 }
 
 export function App({ game }: { game: Game }) {
-  const { screen, paused, level, match, bout } = useSyncExternalStore(game.subscribe, game.getSnapshot)
+  const { screen, paused, level, match, bout, fighters, arena: fightArena } = useSyncExternalStore(game.subscribe, game.getSnapshot)
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<BoutView | null>(null)
   const [arena, setArena] = useState(savedArena)
@@ -177,13 +177,21 @@ export function App({ game }: { game: Game }) {
     }
   }, [game])
 
+  // Арену поединка задаёт турнир или комната; в меню и свободном бою — выбранная игроком.
+  const arenaNow = fightArena ?? arena
   const shownArena = useRef(arena)
   useEffect(() => {
-    if (shownArena.current === arena) return
-    shownArena.current = arena
-    view.current?.setArena(arena)
+    if (shownArena.current === arenaNow) return
+    shownArena.current = arenaNow
+    view.current?.setArena(arenaNow)
+  }, [arenaNow])
+  useEffect(() => {
     try { localStorage.setItem(ARENA_KEY, arena) } catch { /* не страшно, спросим снова */ }
   }, [arena])
+  useEffect(() => {
+    view.current?.setFighters(fighters)
+    audio.current?.track.setFighters(fighters)
+  }, [fighters])
   const shownQuality = useRef(quality)
   useEffect(() => {
     if (shownQuality.current === quality) return
@@ -193,7 +201,7 @@ export function App({ game }: { game: Game }) {
   }, [quality])
   useEffect(() => view.current?.setMenu(screen === 'menu'), [screen])
   useEffect(() => audio.current?.track.setMenu(screen === 'menu'), [screen])
-  useEffect(() => audio.current?.track.setArena(arena), [arena])
+  useEffect(() => audio.current?.track.setArena(arenaNow), [arenaNow])
   useEffect(() => bindKeyboard(window, game.input), [game])
   useEffect(() => {
     const hide = () => { if (document.hidden) game.pause() }

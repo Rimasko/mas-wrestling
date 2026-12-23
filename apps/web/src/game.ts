@@ -1,16 +1,66 @@
-import { createAi, createBout, createMatch, recordBout, tickBout } from 'bout'
-import type { Ai, BoutEvent, BoutState, Level, MatchState } from 'bout'
+import { createBout, createFighterAi, createMatch, FIGHTERS, recordBout, tickBout } from 'bout'
+import type { Ai, BoutEvent, BoutState, FighterId, Intent, Level, MatchState, Side, Stage } from 'bout'
 import { InputState } from './input/input.ts'
 import { createLoop } from './loop.ts'
+import type { ArenaId } from './scene/arenas/types.ts'
+import { mirrorBout, mirrorEvent, mirrorMatch, mirrorStep } from './scene/mirror.ts'
 
 export type Screen = 'menu' | 'bout' | 'result'
+export type Mode = 'free' | 'tournament' | 'net'
+
+/** Поединок против соперника под управлением игры. */
+export interface Fight {
+  /** [свой, соперник]. */
+  fighters: [FighterId, FighterId]
+  level: Level
+  /** Стадия турнира: в финале соперник сильнее. */
+  stage?: Stage
+  /** Арена этого поединка; без неё — та, что выбрана в меню. */
+  arena?: ArenaId
+  /** Счёт, с которого продолжается поединок: [свой, соперника]. */
+  score?: [number, number]
+  /** При равенстве после трёх схваток идут дополнительные. */
+  untilWinner?: boolean
+  /** Итог каждой схватки. */
+  onBout?: (match: MatchState, bout: BoutState) => void
+  /** Итог поединка; с ним поединок считается турнирным. */
+  onMatch?: (match: MatchState) => void
+}
+
+/**
+ * Бой, который ведёт кто-то другой (сеть): Game только отдаёт ему ввод и показывает его состояние.
+ * Всё здесь — в сторонах симуляции, зеркалить для гостя не нужно.
+ */
+export interface Remote {
+  /** Какой из бойцов мой. */
+  side: Side
+  /** По сторонам симуляции: [боец 0, боец 1]. */
+  fighters: [FighterId, FighterId]
+  arena?: ArenaId
+  /** Нынешнее состояние; после отката это может быть другой объект. */
+  readonly bout: BoutState
+  /** Счёт вести только по подтверждённым тикам: по росту `round` Game показывает итог. */
+  readonly match: MatchState
+  /** Один тик с моим вводом. События — без повторов после отката. */
+  tick(input: Intent): BoutEvent[]
+  /** «Дальше» на экране итога. Новая схватка начинается, когда `bout` перестаёт быть законченным. */
+  next?(): void
+  /** Вышли в меню. */
+  leave?(): void
+}
 
 export interface Snapshot {
   screen: Screen
   paused: boolean
+  mode: Mode
   level: Level
+  /** Счёт и бой — всегда с моей стороны: «я» — боец 0. */
   match: MatchState
   bout: BoutState
+  /** [свой, соперник]. */
+  fighters: [FighterId, FighterId]
+  /** Арена поединка или null — выбранная в меню. */
+  arena: ArenaId | null
 }
 
 const RESULT_DELAY = 1.4
@@ -21,13 +71,19 @@ export class Game {
   onFrame: ((s: BoutState, dt: number) => void) | null = null
   onEvents = new Set<(e: BoutEvent, s: BoutState) => void>()
 
-  private level: Level = 'easy'
+  private fight: Fight = { fighters: ['ayaal', 'dyuluur'], level: 'easy' }
+  private remote: Remote | null = null
   private screen: Screen = 'menu'
   private seed = (Math.random() * 2 ** 31) | 0
   private match = createMatch()
+  /** Состояние, которое видят сцена и экраны. Без сети оно же — сама симуляция. */
   private bout = createBout(1)
-  private ai: Ai = createAi(1, 'normal', 1)
+  private ai!: Ai
+  private fighters = this.fight.fighters
   private afterEnd = 0
+  /** Сколько схваток было подтверждено к началу этой и сколько уже показано (только сеть). */
+  private startRound = 0
+  private shownRound = 0
   private listeners = new Set<() => void>()
   private snapshot!: Snapshot
 
@@ -35,7 +91,9 @@ export class Game {
     () => this.tick(),
     (dt) => {
       this.onFrame?.(this.bout, this.loop.paused ? 0 : dt)
-      if (this.screen === 'bout' && this.bout.phase === 'over' && !this.loop.paused) {
+      // В сети итог схватки показываем, только когда он подтверждён: предсказанный откат может отменить.
+      const settled = !this.remote || this.remote.match.round > this.startRound
+      if (this.screen === 'bout' && this.bout.phase === 'over' && settled && !this.loop.paused) {
         this.afterEnd += dt
         if (this.afterEnd >= RESULT_DELAY) this.setScreen('result')
       }
@@ -56,31 +114,54 @@ export class Game {
     this.seed = n
   }
 
-  start(level: Level = this.level): void {
-    this.level = level
-    this.match = createMatch()
-    this.nextBout()
+  /** Свободный бой с уже выбранными бойцами. */
+  start(level: Level = this.fight.level): void {
+    this.play({ fighters: this.fight.fighters, level })
   }
 
-  nextBout(): void {
-    if (this.match.over) this.match = createMatch()
-    this.seed = (this.seed + 7919) | 0
-    this.bout = createBout(this.seed, this.match.warnings)
-    this.ai = createAi(1, this.level, this.seed + 1)
+  play(fight: Fight): void {
+    this.drop()
+    this.fight = fight
+    this.fighters = fight.fighters
+    this.match = createMatch(fight.untilWinner)
+    if (fight.score) {
+      this.match.score = [...fight.score]
+      this.match.round = fight.score[0] + fight.score[1]
+    }
+    this.begin()
+  }
+
+  watch(remote: Remote): void {
+    this.drop()
+    this.remote = remote
+    const [a, b] = remote.fighters
+    this.fighters = remote.side === 0 ? [a, b] : [b, a]
+    this.loop.catchUp = true
     this.input.releaseAll()
-    this.afterEnd = 0
     this.loop.resume()
-    this.setScreen('bout')
+    this.beginRemote()
+  }
+
+  /** Следующая схватка; после конца поединка — он же заново, с нуля. */
+  nextBout(): void {
+    if (this.remote) {
+      this.remote.next?.()
+      return
+    }
+    if (this.match.over) this.match = createMatch(this.fight.untilWinner)
+    this.begin()
   }
 
   toMenu(): void {
+    this.drop()
     this.bout = createBout(1)
     this.setScreen('menu')
   }
 
+  /** В сети паузы нет: только отпускаем кнопки. */
   pause(): void {
     this.input.releaseAll()
-    if (this.screen !== 'bout' || this.loop.paused) return
+    if (this.remote || this.screen !== 'bout' || this.loop.paused) return
     this.loop.pause()
     this.publish()
   }
@@ -91,16 +172,72 @@ export class Game {
     this.publish()
   }
 
+  private drop(): void {
+    this.remote?.leave?.()
+    this.remote = null
+    this.loop.catchUp = false
+  }
+
+  private begin(): void {
+    const { fighters: [me, opp], level, stage } = this.fight
+    this.seed = (this.seed + 7919) | 0
+    this.bout = createBout(this.seed, this.match.warnings, [FIGHTERS[me].stats, FIGHTERS[opp].stats])
+    this.ai = createFighterAi(1, opp, level, this.seed + 1, stage)
+    this.input.releaseAll()
+    this.afterEnd = 0
+    this.loop.resume()
+    this.setScreen('bout')
+  }
+
+  private beginRemote(): void {
+    this.startRound = this.shownRound = this.remote!.match.round
+    // Новый объект на каждую схватку, а внутри неё — один и тот же: экраны держат ссылку на него.
+    this.bout = this.seen(this.remote!.bout)
+    this.afterEnd = 0
+    this.setScreen('bout')
+  }
+
+  private seen(s: BoutState): BoutState {
+    return this.remote!.side === 0 ? { ...s } : mirrorBout(s)
+  }
+
   private tick(): void {
+    if (this.screen === 'menu') return
+    if (this.remote) {
+      this.tickRemote(this.remote)
+      return
+    }
     if (this.screen !== 'bout' || this.bout.phase === 'over') return
     const events = tickBout(this.bout, [this.input.take(), this.ai.decide(this.bout)])
     for (const e of events) {
-      for (const fn of this.onEvents) fn(e, this.bout)
+      this.emit(e)
       if (e.type === 'end') {
         recordBout(this.match, this.bout)
+        const { onBout, onMatch } = this.fight
+        const match = { ...this.match }
         this.publish()
+        onBout?.(match, this.bout)
+        if (match.over) onMatch?.(match)
       }
     }
+  }
+
+  private tickRemote(remote: Remote): void {
+    const mine = remote.side === 0
+    const input = this.input.take()
+    const events = remote.tick(mine ? input : { ...input, step: mirrorStep(input.step) })
+    const next = remote.match.round > this.startRound && remote.bout.phase !== 'over'
+    if (next) this.beginRemote()
+    else Object.assign(this.bout, this.seen(remote.bout))
+    for (const e of events) this.emit(mine ? e : mirrorEvent(e))
+    if (remote.match.round !== this.shownRound) {
+      this.shownRound = remote.match.round
+      this.publish()
+    }
+  }
+
+  private emit(e: BoutEvent): void {
+    for (const fn of this.onEvents) fn(e, this.bout)
   }
 
   private setScreen(screen: Screen): void {
@@ -109,7 +246,18 @@ export class Game {
   }
 
   private publish(): void {
-    this.snapshot = { screen: this.screen, paused: this.loop.paused, level: this.level, match: { ...this.match }, bout: this.bout }
+    const { remote } = this
+    const match = remote ? remote.match : this.match
+    this.snapshot = {
+      screen: this.screen,
+      paused: this.loop.paused,
+      mode: remote ? 'net' : this.fight.onMatch ? 'tournament' : 'free',
+      level: this.fight.level,
+      match: remote && remote.side === 1 ? mirrorMatch(match) : { ...match },
+      bout: this.bout,
+      fighters: this.fighters,
+      arena: this.screen === 'menu' ? null : (remote ? remote.arena : this.fight.arena) ?? null,
+    }
     for (const fn of this.listeners) fn()
   }
 }

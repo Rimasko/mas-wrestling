@@ -183,6 +183,16 @@ describe('кадры', () => {
     expect(played).toEqual([])
   })
 
+  it('голос идёт за бойцом, а не за стороной', () => {
+    const t = make()
+    t.setFighters(['dyuluur', 'ayaal'])
+    t.onEvent({ type: 'jerk', side: 0, damage: 7 }, s)
+    expect(ids()).toContain('effort_champion')
+    s.fighters[0].exhausted = true
+    run(t, 1, 'breath_tired')
+    expect(find('breath_tired').rate).toBeCloseTo(0.85)
+  })
+
   it('боец без сил дышит раз в 2,6 с, чемпион ниже тоном', () => {
     s.fighters[0].exhausted = true
     expect(run(make(), 6, 'breath_tired')).toEqual([0.1, 2.7, 5.3])

@@ -1,15 +1,14 @@
-import { CylinderGeometry, InstancedMesh, Mesh, PCFShadowMap, PerspectiveCamera, Points, Scene, Vector3, WebGLRenderer } from 'three'
+import { CylinderGeometry, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
 import { tuning } from 'bout'
-import type { BoutEvent, BoutState, Fighter, Side } from 'bout'
+import type { BoutEvent, BoutState, Fighter, FighterId, Side } from 'bout'
 import { createArena } from './arenas/index.ts'
 import type { Arena, ArenaId } from './arenas/index.ts'
-import { Athlete, loadAthlete } from './athlete.ts'
+import type { Athlete } from './athlete.ts'
 import { Burst } from './burst.ts'
-import { Mannequin } from './mannequin.ts'
-import type { Puppet } from './mannequin.ts'
 import { toon } from './materials.ts'
-import { AYAAL, CHAMPION } from './roster.ts'
+import { createPair, loadFighter } from './pair.ts'
+import { release } from './release.ts'
 
 /** Простая графика: без теней, лучей и пыли, меньше точек на экране. */
 export type Quality = 'high' | 'low'
@@ -19,6 +18,10 @@ export interface BoutView {
   update(s: BoutState, dt: number): void
   onEvent(e: BoutEvent, s: BoutState): void
   setArena(id: ArenaId): void
+  /** Кто на площадке: [свой (ближний), соперник]. */
+  setFighters(pair: readonly [FighterId, FighterId]): void
+  /** Награждение: боец стоит с масом над головой. null — обратно к бою. */
+  setAward(id: FighterId | null): void
   /** В меню камера медленно облетает арену. */
   setMenu(on: boolean): void
   resize(w: number, h: number): void
@@ -33,6 +36,8 @@ const FOV = 37
 const CAM = { x: 1.7, y: 2.55, z: 2.85, look: 0.56 }
 /** Низкая камера меню: видно горизонт и всю арену. */
 const MENU = { radius: 4.9, y: 1.5, look: 0.95 }
+/** Награждение: победитель стоит перед доской, камера напротив и чуть сбоку. */
+const AWARD = { x: 0.9, y: 1.45, z: 4.3, look: 1.08, stand: 0.55 }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 interface Body {
@@ -58,17 +63,9 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
   const target = new Vector3()
   const orbit = new Vector3()
 
-  const people: [Puppet, Puppet] = [new Mannequin(1, '#2f7df6'), new Mannequin(-1, '#e5433d')]
-  for (const p of people) scene.add(p.group)
-  // Пока модель грузится (или если не загрузилась), играет манекен.
-  for (const side of [0, 1] as const) {
-    const { model, map, build } = [AYAAL, CHAMPION][side]
-    loadAthlete(model, map).then((asset) => {
-      scene.remove(people[side].group)
-      people[side] = new Athlete(asset, side === 0 ? 1 : -1, build)
-      scene.add(people[side].group)
-    }).catch((e: unknown) => console.error('Модель бойца не загрузилась', e))
-  }
+  const pair = createPair(scene)
+  pair.set(['ayaal', 'dyuluur'])
+  let award: { id: FighterId; hero: Athlete | null; mas: Vector3 } | null = null
   const mas = new Mesh(new CylinderGeometry(0.024, 0.024, 0.5, 14), toon('#f2dcae'))
   mas.castShadow = true
   scene.add(mas)
@@ -92,15 +89,7 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
     if (arena) {
       scene.remove(arena.group)
       arena.key.shadow.dispose()
-      arena.group.traverse((o) => {
-        if (!(o instanceof Mesh || o instanceof Points)) return
-        o.geometry.dispose()
-        if (o instanceof InstancedMesh) o.dispose()
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-          m.map?.dispose()
-          m.dispose()
-        }
-      })
+      release(arena.group)
     }
     arena = createArena(id)
     const { shadow } = arena.key
@@ -199,7 +188,7 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
           masPos.clone().addScaledVector(along, -half),
           masPos.clone().addScaledVector(along, half),
         ]
-        people[side].setPose({
+        pair.people[side].setPose({
           x: f.x, stepDir: f.stepLeft > 0 ? f.stepDir : 0, stepLen: tuning.STEP_LEN,
           stepProgress: f.stepLeft > 0 ? 1 - f.stepLeft / f.stepDur : 1,
           lean, roll, slide, lift, hands: released === side ? null : hands,
@@ -218,6 +207,17 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
       camera.position.set(camX + CAM.x + j(), CAM.y + j(), CAM.z).lerp(orbit, menu)
       target.set(camX, CAM.look, -0.04).lerp(drop.set(0, MENU.look, 0), menu)
       camera.lookAt(target)
+      for (const p of pair.people) p.group.visible = award === null
+      mas.visible = award === null || award.hero !== null
+      if (award) {
+        // Трибуны ликуют всё награждение.
+        cheer = 1
+        mas.position.copy(award.mas)
+        mas.quaternion.setFromUnitVectors(drop.set(0, 1, 0), target.set(1, 0, 0))
+        camera.position.set(AWARD.x, AWARD.y, AWARD.z)
+        target.set(0, AWARD.look, AWARD.stand)
+        camera.lookAt(target)
+      }
       punch *= Math.exp(-dt * 9)
       camera.fov = fov * (1 - punch)
       camera.updateProjectionMatrix()
@@ -249,6 +249,30 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
       }
     },
     setArena,
+    setFighters(ids) {
+      pair.set(ids)
+    },
+    setAward(id) {
+      if (id === (award?.id ?? null)) return
+      if (award?.hero) {
+        scene.remove(award.hero.group)
+        release(award.hero.group)
+      }
+      if (id === null) {
+        award = null
+        cheer = 0
+        return
+      }
+      const mine = (award = { id, hero: null as Athlete | null, mas: new Vector3() })
+      // Дальняя сторона: так боец стоит лицом к камере.
+      loadFighter(id, -1).then((hero) => {
+        if (!hero) return
+        if (award !== mine) return release(hero.group)
+        mine.hero = hero
+        mine.mas.copy(hero.raise(AWARD.stand))
+        scene.add(hero.group)
+      }).catch((e: unknown) => console.error('Модель бойца не загрузилась', e))
+    },
     setQuality(q) {
       quality = q
       applyQuality()
@@ -264,6 +288,9 @@ export function createBoutView(canvas: HTMLCanvasElement, arenaId: ArenaId, star
       fov = camera.aspect < 1.6 ? FOV * (1.6 / camera.aspect) ** 0.8 : FOV
     },
     dispose() {
+      pair.dispose()
+      if (award?.hero) release(award.hero.group)
+      award = null
       renderer.dispose()
     },
   }

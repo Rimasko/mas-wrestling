@@ -112,6 +112,36 @@ export class Athlete implements Puppet {
       this.arm(tag, s, p.hands ? p.hands[s < 0 ? 0 : 1] : null, across)
       this.leg(tag, s, p)
     }
+    this.apply(hip)
+  }
+
+  /**
+   * Награждение: стоит лицом к камере (нужен `side` = −1) и держит мас над головой.
+   * Ставится на расстоянии `z` от доски и возвращает, где оказался мас.
+   */
+  raise(z: number): Vector3 {
+    const { build } = this
+    // Ноги, спина и голова — как в исходной модели: она уже стоит прямо.
+    for (const name of this.bones.keys()) this.turn.set(name, new Quaternion())
+    const floor = this.restP.get('footL')!.y
+    const hip = new Vector3(0, (this.restP.get('hips')!.y - floor) * build.scale + build.ankle.y, z)
+    this.place.set('hips', hip)
+    for (const chain of [['hips', 'spine', 'chest', 'neck', 'head'], ['chest', 'clavL', 'upperL'], ['chest', 'clavR', 'upperR']]) {
+      for (let i = 1; i < chain.length; i++) this.follow(chain[i - 1], chain[i])
+    }
+    const mas = new Vector3(0, this.place.get('upperL')!.y + this.armLength() * 0.98, z + 0.06)
+    const across = new Vector3(1, 0, 0)
+    this.open = 0
+    for (const s of [-1, 1] as const) {
+      this.arm(s * this.side > 0 ? 'R' : 'L', s, mas.clone().addScaledVector(across, s * 0.19), across)
+    }
+    this.apply(hip)
+    this.shadow.position.set(0, this.shadow.position.y, z)
+    return mas
+  }
+
+  /** Переносит посчитанные повороты на кости скелета. */
+  private apply(hip: Vector3): void {
     for (const [name, bone] of this.bones) {
       const q = this.turn.get(name)!.clone().multiply(this.restQ.get(name)!)
       const parent = bone.parent instanceof Bone ? bone.parent.name : null
