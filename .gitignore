@@ -7,3 +7,4 @@ playwright-report/
 .DS_Store
 *.log
 docs/sounds/listen.html
+__pycache__/
