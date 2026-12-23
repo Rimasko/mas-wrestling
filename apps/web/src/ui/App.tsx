@@ -114,9 +114,11 @@ export function App({ game, career, account, resumed }: {
   // Новому аккаунту сервер даёт имя «Игрок 1234»: заменяем тем, как игрок уже назвался.
   useEffect(() => { if (me && name.trim() && /^Игрок \d{4}$/.test(me.nickname)) void account.rename(name) }, [me?.id])
   const canLogin = Boolean(config?.providers.length)
+  // В меню вход виден всегда: на новом устройстве сохранять нечего, а вернуть свой прогресс надо.
+  const canEnter = canLogin && !me
   // Есть ли что сохранить: законченный турнир или побеждённый боец, которого откроет вход.
   const waiting = beaten.some((id) => !unlocked.includes(id))
-  const canSave = canLogin && !me && (progress.finished.length > 0 || waiting)
+  const canSave = canEnter && (progress.finished.length > 0 || waiting)
   const beatenNote = (id: FighterId) => {
     const { name } = FIGHTERS[id]
     if (unlocked.includes(id)) return `Открыт боец: ${name}.`
@@ -381,7 +383,7 @@ export function App({ game, career, account, resumed }: {
           onLeaderboard={() => showBoard('winners')}
           onSettings={() => setPage('settings')}
           onOnline={config ? () => setPage('online') : undefined}
-          onLogin={canSave ? () => open('login') : undefined}
+          onLogin={canEnter ? () => open('login') : undefined}
           notice={interrupted ? INTERRUPTED : undefined}
         />
       )}
@@ -400,14 +402,14 @@ export function App({ game, career, account, resumed }: {
       ))}
       {inMenu && !intro && page === 'login' && config && (
         <Login
-          config={config} notice={accountNotice} name={name} setName={chooseName}
+          config={config} title={canSave ? 'Сохранить результат в таблице?' : 'Вход'} notice={accountNotice} name={name} setName={chooseName}
           onGoogle={(c) => void account.googleLogin(c).then(() => setPage(back))}
           onDev={() => void account.devLogin().then(() => setPage(back))}
           onPrivacy={() => setPage('privacy')}
           onSkip={() => { loginDeclined.current = true; setPage(back) }}
         />
       )}
-      {inMenu && !intro && page === 'privacy' && <Privacy onBack={() => setPage(canSave && back !== 'settings' ? 'login' : back)} />}
+      {inMenu && !intro && page === 'privacy' && <Privacy onBack={() => setPage(canEnter && back !== 'settings' ? 'login' : back)} />}
       {inMenu && !intro && page === 'tournament' && (
         <TournamentSelect
           preferred={pair[0]} unlocked={unlocked} beaten={beaten} level={level} setLevel={chooseLevel}

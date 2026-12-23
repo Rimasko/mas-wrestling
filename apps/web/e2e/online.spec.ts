@@ -295,6 +295,15 @@ test.describe('с сервером', () => {
     await expect(button(host, 'Вдвоём по сети')).toBeVisible()
   })
 
+  test('войти можно и на новом устройстве, где сохранять нечего', async ({ browser }) => {
+    const page = await player(browser, '/')
+    await button(page, 'Вход').click()
+    await expect(page.getByRole('heading', { name: 'Вход', exact: true })).toBeVisible()
+    await button(page, 'Вход для разработки').click()
+    await expect(button(page, 'Вход')).toBeHidden()
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mas.progress.v1')!).owner)).not.toBeNull()
+  })
+
   test('вход, перенос прогресса, общая таблица, имя и удаление аккаунта', async ({ browser }) => {
     const id = `e2e-${Date.now()}`
     const page = await player(browser, '/', (p) => p.addInitScript((id) => {

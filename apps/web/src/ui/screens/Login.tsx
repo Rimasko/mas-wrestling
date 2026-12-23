@@ -31,8 +31,9 @@ function Google({ clientId, onCredential }: { clientId: string; onCredential: (c
 }
 
 /** Показываются только включённые на сервере способы входа. */
-export function Login({ config, notice, name, setName, onGoogle, onDev, onPrivacy, onSkip }: {
+export function Login({ config, title, notice, name, setName, onGoogle, onDev, onPrivacy, onSkip }: {
   config: ServerConfig
+  title: string
   notice: string | null
   name: string
   setName: (name: string) => void
@@ -44,7 +45,7 @@ export function Login({ config, notice, name, setName, onGoogle, onDev, onPrivac
   const has = (p: ServerConfig['providers'][number]) => config.providers.includes(p)
   const go = (name: string) => () => location.assign(`api/auth/${name}/start?consent=1`)
   return (
-    <Screen name="login" title="Сохранить результат в таблице?">
+    <Screen name="login" title={title}>
       <NameField name={name} setName={setName} />
       <div className="row">
         {has('google') && <Google clientId={config.googleClientId!} onCredential={onGoogle} />}

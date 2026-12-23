@@ -9,7 +9,7 @@ export interface MenuActions {
   onOnline?: () => void
   onLeaderboard?: () => void
   onSettings: () => void
-  /** Вход предлагаем, только когда есть что сохранить. */
+  /** Есть, когда сервер умеет входить, а игрок ещё не вошёл. */
   onLogin?: () => void
   /** Что случилось, пока игрока не было. */
   notice?: string
