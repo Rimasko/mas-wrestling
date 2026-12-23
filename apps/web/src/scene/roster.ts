@@ -10,6 +10,8 @@ import tuyaaraMap from '../assets/tuyaara.jpg'
 import tuyaaraModel from '../assets/tuyaara.glb?url'
 import aisenMap from '../assets/aisen.jpg'
 import aisenModel from '../assets/aisen.glb?url'
+import ivanMap from '../assets/ivan.jpg'
+import ivanModel from '../assets/ivan.glb?url'
 import type { Build } from './athlete.ts'
 
 export interface RosterEntry {
@@ -48,6 +50,12 @@ export const ROSTER: Partial<Record<FighterId, RosterEntry>> = {
     model: aisenModel,
     map: aisenMap,
     build: { scale: 0.88, hip: { y: 0.125, z: 0.575 }, reach: [0.43, 0.765], ankle: { y: 0.05, z: 0.096 }, palm: { along: 0.064, under: 0.033 }, stance: 0.125, toe: 0.43 },
+  },
+  // Самый высокий.
+  ivan: {
+    model: ivanModel,
+    map: ivanMap,
+    build: { scale: 1.04, hip: { y: 0.172, z: 0.69 }, reach: [0.53, 0.91], ankle: { y: 0.063, z: 0.11 }, palm: { along: 0.074, under: 0.042 }, stance: 0.17, toe: 0.42 },
   },
 }
 

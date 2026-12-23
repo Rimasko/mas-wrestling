@@ -69,8 +69,8 @@ const inject = async (page: Page, roster = ['ayaal', 'dyuluur', 'aisen', 'keskil
 test('турнир из меню: сетка по числу бойцов с моделями, до кубка', async ({ page }) => {
   await startTournament(page)
   await expect(heading(page, 'Кубок · мужчины')).toBeVisible()
-  await expect(page.locator('.bracket .pair')).toHaveCount(3)
-  for (const stage of ['Полуфинал', 'Финал']) {
+  await expect(page.locator('.bracket .pair')).toHaveCount(7)
+  for (const stage of ['Четвертьфинал', 'Полуфинал', 'Финал']) {
     await button(page, 'На помост').click()
     await expect(page.locator('.versus .subtitle')).toContainText(stage)
     await expect(page.locator('.hud')).toBeVisible()
@@ -78,7 +78,7 @@ test('турнир из меню: сетка по числу бойцов с м�
     await button(page, stage === 'Финал' ? 'Награждение' : 'К сетке').click()
   }
   await expect(heading(page, 'Победитель кубка')).toBeVisible()
-  expect((await saved(page)).finished[0]).toMatchObject({ champion: true, size: 4 })
+  expect((await saved(page)).finished[0]).toMatchObject({ champion: true, size: 8 })
 })
 
 test('вызов чемпиону: от выбора бойца до награждения и таблицы', async ({ page }) => {

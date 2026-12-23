@@ -22,7 +22,7 @@ function loader() {
 const tick = () => new Promise((r) => setTimeout(r))
 
 it('у кого есть модели', () => {
-  expect(FIGHTER_IDS.filter(hasModel)).toEqual(['ayaal', 'dyuluur', 'aisen', 'keskil', 'tuyaara'])
+  expect(FIGHTER_IDS.filter(hasModel)).toEqual(['ayaal', 'dyuluur', 'aisen', 'keskil', 'ivan', 'tuyaara'])
 })
 
 describe('пара на сцене', () => {
