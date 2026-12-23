@@ -416,3 +416,24 @@ test('шрифты встроены и знают якутские буквы', 
   })
   expect(loaded).toEqual([true, true, true])
 })
+
+test('полный экран включается из меню и настроек', async ({ page }) => {
+  const enabled = await page.evaluate(() => document.fullscreenEnabled === true)
+  test.skip(!enabled, 'браузер не умеет разворачивать страницу')
+  const full = () => page.evaluate(() => document.fullscreenElement !== null)
+  await button(page, 'На весь экран').click()
+  await expect.poll(full).toBe(true)
+  await button(page, 'Настройки').click()
+  await button(page, 'Полный экран: включён').click()
+  await expect.poll(full).toBe(false)
+  await expect(button(page, 'Полный экран: выключен')).toBeVisible()
+})
+
+test('без полного экрана кнопки нет, в настройках подсказка', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }))
+  await reload(page)
+  await enter(page)
+  await expect(button(page, 'На весь экран')).toHaveCount(0)
+  await button(page, 'Настройки').click()
+  await expect(page.getByText('открой игру оттуда')).toBeVisible()
+})

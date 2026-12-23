@@ -1,3 +1,4 @@
+import { canFullscreen, toggleFullscreen, useFullscreen } from '../fullscreen.ts'
 import { Snow } from '../Snow.tsx'
 
 export interface MenuActions {
@@ -15,6 +16,7 @@ export interface MenuActions {
 }
 
 export function Menu({ onContinue, onTournament, onFree, onOnline, onLeaderboard, onSettings, onLogin, notice }: MenuActions) {
+  const full = useFullscreen()
   const items = [
     ['Продолжить турнир', onContinue],
     ['Турнир', onTournament],
@@ -34,6 +36,13 @@ export function Menu({ onContinue, onTournament, onFree, onOnline, onLeaderboard
         </nav>
         {notice && <p className="notice" role="status">{notice}</p>}
         {onLogin && <button className="btn login" onClick={onLogin}>Вход</button>}
+        {canFullscreen() && (
+          <button className="btn gear full" aria-label={full ? 'Выйти из полного экрана' : 'На весь экран'} onClick={() => void toggleFullscreen()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={full ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6'} />
+            </svg>
+          </button>
+        )}
         <button className="btn gear" aria-label="Настройки" onClick={onSettings}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="6.5" />

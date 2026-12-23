@@ -66,6 +66,7 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .menu nav .btn { min-height: 48px; text-align: left; font-size: 17px; }
 .menu nav .btn.primary { min-height: 60px; font: 700 24px var(--display); text-transform: uppercase; }
 .menu .gear { position: absolute; top: 0; right: 0; min-width: 48px; width: 48px; padding: 0 0 4px; display: grid; place-content: center; }
+.menu .full { right: 56px; }
 .gear svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .snow i { position: absolute; top: -8px; border-radius: 50%; background: var(--snow); opacity: 0.7; animation: fall linear infinite; }
@@ -216,6 +217,7 @@ b.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Над карточками ещё ссылка: на низком телефоне портрет поменьше. */
 .online .card .portrait { width: clamp(64px, 17vh, 150px); }
 .menu .login { position: absolute; top: 0; right: 60px; min-width: 80px; }
+.menu .login:has(~ .full) { right: 112px; }
 .net { position: absolute; left: 50%; bottom: var(--b); transform: translateX(-50%); padding: 3px 10px; background: var(--panel); clip-path: var(--cut); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .net.weak { color: var(--gold); }
 .net.bad, .net.waiting, .net.offline { color: #ff9d98; }
