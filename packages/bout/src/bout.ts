@@ -90,20 +90,21 @@ function tickLive(s: BoutState, intents: [Intent, Intent], pressed: boolean[], e
     f.pulling = intents[i].pull && !intents[i].brace
   }
 
-  // Ноги
-  for (const i of SIDES) {
+  // Ноги обоих, и только потом обман: иначе боец 1 видел бы уже сдвинутого соперника, а боец 0 — ещё нет.
+  const turned = SIDES.map((i) => {
     const f = fighters[i]
     const { started, hitEdge } = updateFeet(f, intents[i].step, T.DT)
     if (hitEdge) {
       loseBalance(f, T.EDGE_DAMAGE)
       events.push({ type: 'edge', side: i })
     }
-    if (started) {
-      spend(f, f.stepRun ? T.COST_RUN : T.COST_STEP)
-      events.push({ type: 'step', side: i, run: f.stepRun })
-      const turned = f.lastStepDir === -f.stepDir
-      if (turned && s.lead === i && applyCut(fighters[other(i)], f.stepDir)) events.push({ type: 'cut', side: i })
-    }
+    if (!started) return false
+    spend(f, f.stepRun ? T.COST_RUN : T.COST_STEP)
+    events.push({ type: 'step', side: i, run: f.stepRun })
+    return f.lastStepDir === -f.stepDir
+  })
+  for (const i of SIDES) {
+    if (turned[i] && s.lead === i && applyCut(fighters[other(i)], fighters[i].stepDir)) events.push({ type: 'cut', side: i })
   }
   s.lead = updateLead(s.lead, fighters[0], fighters[1], prevOffset)
   const offset = Math.abs(fighters[0].x - fighters[1].x)

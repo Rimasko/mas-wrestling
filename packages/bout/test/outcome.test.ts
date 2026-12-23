@@ -105,3 +105,18 @@ it('рывок на перезарядке не снимает упор', () => 
   ticks(s, 1, act({ jerk: true, brace: true }))
   expect(s.fighters[0].bracing).toBe(true)
 })
+it('обман направлением срабатывает одинаково за обе стороны', () => {
+  // Преследователь начинает шаг в тот же тик, в который ведущий разворачивается.
+  for (const lead of [0, 1] as const) {
+    const s = toLive()
+    const chaser = lead === 0 ? 1 : 0
+    s.lead = lead
+    s.fighters[lead].x = 0.4
+    s.fighters[lead].stepDir = 1
+    const turn = act({ step: -1 })
+    const follow = act({ step: 1 })
+    const events = tickBout(s, lead === 0 ? [turn, follow] : [follow, turn])
+    expect(events).toContainEqual({ type: 'cut', side: lead })
+    expect(s.fighters[chaser].balance).toBeLessThan(100 - 17)
+  }
+})
