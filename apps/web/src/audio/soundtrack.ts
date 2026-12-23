@@ -9,8 +9,6 @@ export interface Soundtrack {
   setArena(id: ArenaId): void
   /** В меню фон арены тише. */
   setMenu(on: boolean): void
-  /** Щелчок кнопки меню. */
-  tap(): void
 }
 
 const MENU_LEVEL = 0.5
@@ -121,9 +119,6 @@ export function createSoundtrack(mixer: Pick<Mixer, 'play' | 'ambience'>, random
     setMenu(on) {
       menu = on
       ambience()
-    },
-    tap() {
-      hit('ui_tap')
     },
   }
 }

@@ -57,27 +57,25 @@ interface MenuProps {
   setQuality: (q: Quality) => void
   sound: boolean
   toggleSound: () => void
-  /** Щелчок кнопки. Боевые кнопки не щёлкают. */
-  click: () => void
 }
 
 function SoundToggle({ sound, toggle }: { sound: boolean; toggle: () => void }) {
   return <button className="toggle" {...tap(toggle)}>Звук: {sound ? 'включён' : 'выключен'}</button>
 }
 
-function Menu({ game, level, arena, setArena, quality, setQuality, sound, toggleSound, click }: MenuProps) {
+function Menu({ game, level, arena, setArena, quality, setQuality, sound, toggleSound }: MenuProps) {
   return (
     <div className="sheet menu">
       <h1>MAS</h1>
       <p className="lead">Перетяни соперника, вырви мас или сбей его с баланса. Начинай по команде «Чэ!». Бой до двух побед.</p>
       <div className="arenas" role="group" aria-label="Арена">
         {ARENAS.map(([id, label]) => (
-          <button key={id} aria-pressed={id === arena} onClick={() => { setArena(id); click() }}>{label}</button>
+          <button key={id} aria-pressed={id === arena} onClick={() => setArena(id)}>{label}</button>
         ))}
       </div>
       <div className="levels" role="group" aria-label="Соперник">
         {LEVELS.map(([id, label]) => (
-          <button key={id} className={id === level ? 'primary' : ''} onClick={() => { game.start(id); click() }}>{label}</button>
+          <button key={id} className={id === level ? 'primary' : ''} onClick={() => game.start(id)}>{label}</button>
         ))}
       </div>
       <dl className="help">
@@ -87,7 +85,7 @@ function Menu({ game, level, arena, setArena, quality, setQuality, sound, toggle
         <div><dt>Рывок <kbd>K</kbd></dt><dd>Бей, когда соперник шагает.</dd></div>
       </dl>
       <div className="toggles">
-        <button className="toggle" onClick={() => { setQuality(quality === 'high' ? 'low' : 'high'); click() }}>
+        <button className="toggle" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')}>
           Графика: {quality === 'high' ? 'полная' : 'простая'}
         </button>
         <SoundToggle sound={sound} toggle={toggleSound} />
@@ -96,7 +94,7 @@ function Menu({ game, level, arena, setArena, quality, setQuality, sound, toggle
   )
 }
 
-function Result({ game, match, bout, click }: { game: Game; match: MatchState; bout: BoutState; click: () => void }) {
+function Result({ game, match, bout }: { game: Game; match: MatchState; bout: BoutState }) {
   const { winner } = bout
   const reason = bout.reason!
   const title = match.over
@@ -109,10 +107,10 @@ function Result({ game, match, bout, click }: { game: Game; match: MatchState; b
       <p className="score">{match.score[0]} : {match.score[1]}</p>
       <p className="lead">{text}</p>
       <div className="levels">
-        <button className="primary" autoFocus {...tap(() => { if (match.over) game.start(); else game.nextBout(); click() })}>
+        <button className="primary" autoFocus {...tap(() => (match.over ? game.start() : game.nextBout()))}>
           {match.over ? 'Ещё раз' : 'Дальше'}
         </button>
-        <button {...tap(() => { game.toMenu(); click() })}>Меню</button>
+        <button {...tap(() => game.toMenu())}>Меню</button>
       </div>
     </div>
   )
@@ -222,14 +220,12 @@ export function App({ game }: { game: Game }) {
     }
   }, [game])
 
-  const click = () => audio.current?.track.tap()
   // Прямо из обработчика касания: позже браузер может не дать завести звук.
   const toggleSound = () => {
     const on = !sound
     setSound(on)
     audio.current?.mixer.setEnabled(on)
     try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off') } catch { /* не страшно */ }
-    click()
   }
 
   return (
@@ -237,14 +233,14 @@ export function App({ game }: { game: Game }) {
       <canvas ref={canvas} />
       {screen !== 'menu' && <Hud game={game} match={match} bout={bout} />}
       {screen === 'bout' && !paused && <Pad game={game} />}
-      {screen === 'menu' && <Menu game={game} level={level} arena={arena} setArena={setArena} quality={quality} setQuality={setQuality} sound={sound} toggleSound={toggleSound} click={click} />}
-      {screen === 'result' && <Result game={game} match={match} bout={bout} click={click} />}
+      {screen === 'menu' && <Menu game={game} level={level} arena={arena} setArena={setArena} quality={quality} setQuality={setQuality} sound={sound} toggleSound={toggleSound} />}
+      {screen === 'result' && <Result game={game} match={match} bout={bout} />}
       {paused && (
         <div className="sheet">
           <h2>Пауза</h2>
           <div className="levels">
-            <button className="primary" {...tap(() => { game.resume(); click() })}>Продолжить</button>
-            <button onClick={() => { game.resume(); game.toMenu(); click() }}>Меню</button>
+            <button className="primary" {...tap(() => game.resume())}>Продолжить</button>
+            <button onClick={() => { game.resume(); game.toMenu() }}>Меню</button>
           </div>
           <SoundToggle sound={sound} toggle={toggleSound} />
         </div>

@@ -203,9 +203,4 @@ describe('фон и меню', () => {
     t.setMenu(false)
     expect(beds).toEqual([['amb_pro', 1], ['amb_pro', 0.5], ['amb_gym', 0.5], ['amb_gym', 1]])
   })
-
-  it('щелчок кнопки', () => {
-    make().tap()
-    expect(ids()).toEqual(['ui_tap'])
-  })
 })

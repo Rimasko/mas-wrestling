@@ -415,25 +415,5 @@
       1
     ],
     "why": "выбрал автор игры на слух"
-  },
-  "ui_tap": {
-    "prompt": "One single small soft wooden click, warm and close, dry",
-    "params": {
-      "model_id": "eleven_text_to_sound_v3",
-      "duration_seconds": 0.5,
-      "prompt_influence": 0.5,
-      "loop": false
-    },
-    "node": "ApIKSv0qLgpz566jOnyN",
-    "generations": [
-      "VlfoDPCb8F4ZyFq7ctFG",
-      "F8tQsO5Xbdu5nGYVDCOC",
-      "ChZw2Aj3TutEg8GIxJAM",
-      "uaaJQm2rQ9ZWgK1VhAbz"
-    ],
-    "picked": [
-      2
-    ],
-    "why": "выбрал автор игры на слух"
   }
 }

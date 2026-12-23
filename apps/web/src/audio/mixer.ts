@@ -3,7 +3,7 @@ import { bytes } from '../bytes.ts'
 export const SOUND_IDS = [
   'che', 'board_creak', 'step', 'jerk_hit', 'jerk_heavy', 'jerk_block', 'effort_hero', 'effort_champion',
   'breath_tired', 'whistle', 'fall', 'drag', 'mas_torn',
-  'cheer_pro', 'cheer_gym', 'cheer_ysyakh', 'amb_pro', 'amb_gym', 'amb_ysyakh', 'ui_tap',
+  'cheer_pro', 'cheer_gym', 'cheer_ysyakh', 'amb_pro', 'amb_gym', 'amb_ysyakh',
 ] as const
 
 export type SoundId = (typeof SOUND_IDS)[number]
@@ -34,7 +34,7 @@ const FILES = soundUrls(import.meta.glob<string>('../assets/sound/*.mp3', { eage
 
 /** Файлы сведены к одной громкости; тут — кто в бою главный. Не указан — 1. */
 const LEVEL: Partial<Record<SoundId, number>> = {
-  step: 0.45, board_creak: 0.5, breath_tired: 0.45, ui_tap: 0.15, cheer_pro: 0.7, cheer_gym: 0.7, cheer_ysyakh: 0.7,
+  step: 0.45, board_creak: 0.5, breath_tired: 0.45, cheer_pro: 0.7, cheer_gym: 0.7, cheer_ysyakh: 0.7,
 }
 /** Одинаковых звуков разом, дальше вытесняется самый старый. */
 const VOICES = 3

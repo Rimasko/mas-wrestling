@@ -160,7 +160,7 @@ test('звук выключается в меню и в паузе и запом
  * Настоящий Web Audio и настоящая проводка игры. Звуки тут — тоны разной длины,
  * по длине видно, что заиграло. Тест подставляет их на лету, в игру они не попадают.
  */
-test('бой со звуком идёт без ошибок: фон, «Чэ!», исход, щелчок, пауза', async ({ page }) => {
+test('бой со звуком идёт без ошибок: фон, «Чэ!», исход, пауза', async ({ page }) => {
   let swapped = false
   await page.route('**/src/audio/mixer.ts*', async (route) => {
     const response = await route.fetch()
@@ -171,7 +171,7 @@ test('бой со звуком идёт без ошибок: фон, «Чэ!», 
   })
   await page.addInitScript(() => {
     // Длина в десятых долях секунды — это номер звука.
-    const names = ['che', 'mas_torn', 'fall', 'cheer_pro', 'ui_tap', 'amb_pro', 'amb_gym']
+    const names = ['che', 'mas_torn', 'fall', 'cheer_pro', 'amb_pro', 'amb_gym']
     const length = (i: number) => (names[i].startsWith('amb') ? 20 + i : i + 1) / 10
     const tone = (seconds: number) => {
       const rate = 8000
@@ -213,7 +213,6 @@ test('бой со звуком идёт без ошибок: фон, «Чэ!», 
   await expect.poll(running).toBe('running')
   await expect.poll(() => count('amb_pro')).toBe(2)
   await page.getByRole('button', { name: 'Лёгкий' }).click()
-  await expect.poll(() => count('ui_tap')).toBe(1)
   await phase(page, 'live')
   expect(await count('che')).toBe(1)
   // Петля: кусок отзвучал — завёлся следующий.

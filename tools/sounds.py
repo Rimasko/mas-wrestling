@@ -25,12 +25,12 @@ LONGEST = {
     'che': 0.8, 'board_creak': 0.8, 'step': 0.35, 'jerk_hit': 0.45, 'jerk_heavy': 0.7, 'jerk_block': 0.4,
     'effort_hero': 0.6, 'effort_champion': 0.7, 'breath_tired': 2.0,
     'whistle': 0.8, 'fall': 0.7, 'drag': 1.1, 'mas_torn': 0.5, 'cheer_pro': 3.0, 'cheer_gym': 3.0,
-    'cheer_ysyakh': 3.0, 'amb_pro': 10.0, 'amb_gym': 10.0, 'amb_ysyakh': 10.0, 'ui_tap': 0.2,
+    'cheer_ysyakh': 3.0, 'amb_pro': 10.0, 'amb_gym': 10.0, 'amb_ysyakh': 10.0,
 }
 # Звуки, где по замыслу одно событие: второй удар — брак.
 ONE_HIT = {
     'che', 'step', 'jerk_hit', 'jerk_heavy', 'jerk_block', 'effort_hero', 'effort_champion',
-    'whistle', 'fall', 'mas_torn', 'ui_tap',
+    'whistle', 'fall', 'mas_torn',
 }
 FAST_ATTACK = 0.06
 
