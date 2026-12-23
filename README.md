@@ -39,7 +39,7 @@ cd server && MAS_ADDR=127.0.0.1:8787 MAS_PUBLIC_URL=http://localhost:5173 MAS_BA
 | `pnpm balance` | симулирует бои и печатает длительность, исходы и доли побед |
 | `pnpm e2e` | проверки в браузере (сначала `pnpm --filter web exec playwright install`) |
 | `pnpm typecheck` | проверка типов |
-| `pnpm build` | сборка сайта в `apps/web/dist` |
+| `pnpm build` | сборка сайта в `apps/web/dist`; для выкладки задай `VITE_SITE_URL=https://адрес/`, иначе у ссылок в мессенджерах не будет картинки |
 | `pnpm build:single` | вся игра одним файлом `apps/web/dist-single/index.html` |
 
 ## Где что лежит
