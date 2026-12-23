@@ -6,6 +6,8 @@ import championMap from '../assets/champion.jpg'
 import championModel from '../assets/champion.glb?url'
 import keskilMap from '../assets/keskil.jpg'
 import keskilModel from '../assets/keskil.glb?url'
+import tuyaaraMap from '../assets/tuyaara.jpg'
+import tuyaaraModel from '../assets/tuyaara.glb?url'
 import type { Build } from './athlete.ts'
 
 export interface RosterEntry {
@@ -32,6 +34,12 @@ export const ROSTER: Partial<Record<FighterId, RosterEntry>> = {
     model: keskilModel,
     map: keskilMap,
     build: { scale: 0.95, hip: { y: 0.16, z: 0.64 }, reach: [0.49, 0.83], ankle: { y: 0.058, z: 0.103 }, palm: { along: 0.068, under: 0.039 }, stance: 0.16, toe: 0.42 },
+  },
+  // Ниже и легче Айаала: кисть и стопа меньше.
+  tuyaara: {
+    model: tuyaaraModel,
+    map: tuyaaraMap,
+    build: { scale: 0.87, hip: { y: 0.122, z: 0.57 }, reach: [0.43, 0.76], ankle: { y: 0.049, z: 0.094 }, palm: { along: 0.061, under: 0.032 }, stance: 0.125, toe: 0.43 },
   },
 }
 
