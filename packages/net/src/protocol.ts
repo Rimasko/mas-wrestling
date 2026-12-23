@@ -25,16 +25,18 @@ export interface HashMessage {
   value: number
 }
 
-export type MatchSnapshot = Pick<MatchState, 'score' | 'round' | 'warnings'>
+/** `winner` есть, только если поединок окончен; `null` — ничья. */
+export type MatchSnapshot = Pick<MatchState, 'score' | 'round' | 'warnings'> & { winner?: Side | null }
 
 /**
  * `next` — готов к следующей схватке; `replay` — связь пропала, схватка переигрывается;
- * `forfeit` — пропала второй раз, поединок за отправителем.
+ * `forfeit` — пропала второй раз, поединок за отправителем; `sync` без счёта — «я перезагрузился, что было?»,
+ * со счётом — ответ: схватка `bout` доиграна с таким счётом.
  */
 export interface NextMessage {
   t: 'next'
   bout: number
-  reason: 'next' | 'replay' | 'forfeit'
+  reason: 'next' | 'replay' | 'forfeit' | 'sync'
   /** Счёт отправителя: вернувшийся после перезагрузки страницы его не знает. */
   state?: MatchSnapshot
 }
@@ -86,12 +88,14 @@ export function parseMessage(text: unknown): Incoming | null {
       if (!int(m.bout) || !int(m.tick) || !int(m.value)) return null
       return { t: 'hash', bout: m.bout, tick: m.tick, value: m.value }
     case 'next': {
-      if (!int(m.bout) || (m.reason !== 'next' && m.reason !== 'replay' && m.reason !== 'forfeit')) return null
+      if (!int(m.bout) || (m.reason !== 'next' && m.reason !== 'replay' && m.reason !== 'forfeit' && m.reason !== 'sync')) return null
       const out: NextMessage = { t: 'next', bout: m.bout, reason: m.reason }
       if (m.state !== undefined) {
         const s = m.state as Record<string, unknown> | null
         if (!s || !pair(s.score, 2) || !int(s.round, 3) || !pair(s.warnings, 1)) return null
+        if (s.winner !== undefined && s.winner !== null && !side(s.winner)) return null
         out.state = { score: [s.score[0], s.score[1]], round: s.round, warnings: [s.warnings[0], s.warnings[1]] }
+        if (s.winner !== undefined) out.state.winner = s.winner as Side | null
       }
       return out
     }

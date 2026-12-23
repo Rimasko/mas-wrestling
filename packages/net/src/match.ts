@@ -1,6 +1,6 @@
 import { createMatch, FIGHTERS, recordBout, tuning } from 'bout'
 import type { FighterId, FighterStats, Intent, MatchState, Side } from 'bout'
-import type { NextMessage, PeerMessage } from './protocol.ts'
+import type { MatchSnapshot, NextMessage, PeerMessage } from './protocol.ts'
 import { createSession, INPUT_DELAY } from './session.ts'
 import type { Session, SessionEvents } from './session.ts'
 
@@ -17,6 +17,8 @@ export interface OnlineMatchOptions {
   seed: number
   fighters: [FighterId, FighterId]
   send(message: PeerMessage): void
+  /** Страница перезагружена посреди поединка: счёт надо спросить у соперника. */
+  resumed?: boolean
 }
 
 /** Поединок до двух побед: счёт ведётся у обоих из одних подтверждённых событий. */
@@ -41,6 +43,7 @@ export function createOnlineMatch(o: OnlineMatchOptions) {
   let clock = 0
   let sentAt = 0
   let desync = false
+  let asking = o.resumed ?? false
 
   function start(n: number): Session {
     // Следующий seed выводится из общего: договариваться о нём по сети не нужно.
@@ -73,6 +76,40 @@ export function createOnlineMatch(o: OnlineMatchOptions) {
     forfeited = true
   }
 
+  function snapshot(): MatchSnapshot {
+    const { score, round, warnings, over, winner } = match
+    return over ? { score, round, warnings, winner } : { score, round, warnings }
+  }
+
+  /** Моя схватка доиграна, а соперник об этом не знает. */
+  const tell = () => announce({ t: 'next', bout, reason: 'sync', state: snapshot() })
+
+  function onSync(m: NextMessage): void {
+    const { state } = m
+    if (!state) {
+      // Посреди схватки ответа нет: вернувшегося дождётся обычная переигровка.
+      if (recorded && !forfeited) tell()
+      return
+    }
+    // Без перезагрузки отстать можно ровно на одну схватку: её конец до нас не дошёл.
+    if (!asking && (recorded || state.round !== match.round + 1)) {
+      if (decision) announce(decision)
+      return
+    }
+    match = { ...createMatch(), score: [...state.score], round: state.round, warnings: [...state.warnings] }
+    if (state.winner !== undefined) match = { ...match, over: true, winner: state.winner }
+    previous = null
+    bout = m.bout
+    session = start(bout)
+    recorded = true
+    asking = forfeited = peerWants = false
+    decision = null
+    stall = acc = 0
+    // Итога у нас нет, показывать нечего: сразу готовы к следующей.
+    wants = !match.over
+    if (wants) announce({ t: 'next', bout: bout + 1, reason: 'next' })
+  }
+
   /** Соперник молчит, а сервер считает его на связи (свёрнутая вкладка). */
   function timeout(): void {
     stall = 0
@@ -82,9 +119,10 @@ export function createOnlineMatch(o: OnlineMatchOptions) {
       win(o.side)
       decision = { t: 'next', bout, reason: 'forfeit' }
     } else {
-      begin(bout + 1)
-      const { score, round, warnings } = match
-      decision = { t: 'next', bout, reason: 'replay', state: { score, round, warnings } }
+      // Через номер: если соперник эту схватку уже доиграл и переигровку отклонит,
+      // нажатия из неё не примут за начало следующей.
+      begin(bout + 2)
+      decision = { t: 'next', bout, reason: 'replay', state: snapshot() }
     }
     announce(decision)
   }
@@ -96,18 +134,24 @@ export function createOnlineMatch(o: OnlineMatchOptions) {
       maybeNext()
       return
     }
+    if (m.reason === 'sync') return onSync(m)
     if (m.reason === 'forfeit') {
       // Оба объявили друг друга пропавшими — победителя нет.
       if (forfeited) {
         if (m.bout === bout && match.winner === o.side) win(null)
-      } else if (m.bout > bout && !match.over) {
+      } else if (match.over) {
+        tell()
+      } else if (m.bout > bout) {
         bout = m.bout
         win(o.side === 0 ? 1 : 0)
       }
       return
     }
     // Счёт с меньшим числом сыгранных схваток стёр бы уже подтверждённый результат.
-    if (forfeited || m.bout <= bout || !m.state || (!match.over && m.state.round < match.round)) return
+    if (forfeited || m.bout <= bout || !m.state) return
+    // После конца поединка принимаем только начало нового, на который сами согласились.
+    if (match.over ? !wants || m.state.round > 0 : m.state.round < match.round) return tell()
+    asking = false
     match = { ...createMatch(), score: [...m.state.score], round: m.state.round, warnings: [...m.state.warnings] }
     dropouts++
     decision = null
@@ -143,6 +187,8 @@ export function createOnlineMatch(o: OnlineMatchOptions) {
         if (m.t === 'in' && previous?.owes(m)) previous.flush()
       }
       if (m.t === 'in' && m.bout < bout && decision && (forfeited || !session.peerSeen) && clock - sentAt >= RESEND) announce(decision)
+      // Соперник ушёл в переигровку, которую мы отклонили: наш счёт до него не дошёл.
+      if (m.t === 'in' && m.bout > bout + 1 && recorded && !forfeited && clock - sentAt >= RESEND) tell()
     },
     /** `dt` — прошедшие секунды; вызывать каждый кадр и во время паузы между схватками. */
     update(dt: number, take: () => Intent): SessionEvents {
@@ -159,6 +205,8 @@ export function createOnlineMatch(o: OnlineMatchOptions) {
       if (wants && clock - sentAt >= RESEND) announce({ t: 'next', bout: bout + 1, reason: 'next' })
       // Долгий кадр — это пропадали мы сами, а не соперник, поэтому он считается коротким.
       synced ||= session.confirmedFrame > INPUT_DELAY
+      if (synced) asking = false
+      if (asking && clock - sentAt >= RESEND) announce({ t: 'next', bout, reason: 'sync' })
       if (!session.stalled || recorded) stall = 0
       else if (linked && synced) stall += Math.min(dt, 0.25)
       if (stall >= DROP_TIMEOUT) timeout()
@@ -198,7 +246,8 @@ export function createOnlineMatch(o: OnlineMatchOptions) {
     },
     /** Бой замер: нет данных соперника. */
     get waiting() {
-      return session.stalled && !recorded && !forfeited
+      // Вернувшийся на доигранную схватку итога не видит — он просто ждёт следующую.
+      return !forfeited && (recorded ? !session.final && !match.over : session.stalled)
     },
     get desync() {
       return desync

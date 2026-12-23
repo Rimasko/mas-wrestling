@@ -248,7 +248,8 @@ test.describe('с сервером', () => {
     leaving = false
     // Заставки нет: место в комнате ждать не станет.
     await expect(guest.locator('.hud')).toBeVisible({ timeout: 60_000 })
-    await expect.poll(async () => (await sim(guest)).bout, { timeout: 30_000 }).toBe(1)
+    // Переигровка идёт под номером через один, см. `timeout` в packages/net/src/match.ts.
+    await expect.poll(async () => (await sim(guest)).bout, { timeout: 30_000 }).toBe(2)
     expect((await match(host, guest)).score).toEqual([2, 0])
   })
 
@@ -272,7 +273,7 @@ test.describe('с сервером', () => {
       localStorage.setItem('mas.progress.v1', JSON.stringify({
         deviceId: id, unlocked: ['ayaal'], current: null, owner: null,
         finished: [{
-          id, division: 'men', size: 4, level: 'normal', fighter: 'ayaal', champion: true, replayUsed: false, score: 1404, finishedAt: Date.now(),
+          id, division: 'men', size: 4, level: 'normal', fighter: 'ayaal', champion: true, replayUsed: false, score: 796, finishedAt: Date.now(),
           matches: [{ id: `${id}:1`, stage: 2, opponent: 'aisen', won: true, wins: 2, losses: 0, score: 346, bouts: [bout, bout] }],
         }],
       }))
@@ -291,7 +292,7 @@ test.describe('с сервером', () => {
     await button(page, 'Таблица').click()
     await button(page, 'Лучшие').click()
     await expect(page.getByText('Общая таблица.')).toBeVisible()
-    await expect(page.locator('tbody tr', { hasText: 'Эрэл' })).toContainText('1404')
+    await expect(page.locator('tbody tr', { hasText: 'Эрэл' })).toContainText('796')
     await expect(page.locator('tfoot')).toContainText('Эрэл (твой лучший)')
 
     await button(page, '‹ Назад').click()

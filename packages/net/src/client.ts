@@ -37,6 +37,8 @@ export type Quality = 'unknown' | 'good' | 'weak' | 'bad' | 'waiting' | 'offline
 export const WEAK_RTT = 150
 export const BAD_RTT = 250
 export const SILENCE = 500
+/** Вне боя соперник шлёт только пинг раз в секунду. */
+const IDLE_SILENCE = 3000
 const PING_EVERY = 1000
 /** Столько без единого сообщения соперника — соединение, вероятно, мёртвое, хоть и не закрыто. */
 const DEAD = 5000
@@ -197,9 +199,10 @@ export function createRoomClient(o: RoomClientOptions) {
         send({ t: 'ping', id: Math.round(t) })
       }
     },
-    quality(): Quality {
+    /** `live` — идёт схватка, и нажатия соперника должны приходить непрерывно. */
+    quality(live = true): Quality {
       if (status !== 'open') return 'offline'
-      if (started && (!peerOnline || now() - lastPeer > SILENCE)) return 'waiting'
+      if (started && (!peerOnline || now() - lastPeer > (live ? SILENCE : IDLE_SILENCE))) return 'waiting'
       const ms = rtt()
       if (ms === null) return 'unknown'
       return ms > BAD_RTT ? 'bad' : ms >= WEAK_RTT ? 'weak' : 'good'

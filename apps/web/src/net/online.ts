@@ -59,6 +59,10 @@ export interface OnlineState {
   wantsNext: boolean
   /** Соперник не вернулся: реванша не будет. */
   gone: boolean
+  /** Пропал я сам, и поединок отдан сопернику. */
+  lost: boolean
+  /** Бои на устройствах разошлись: счёту верить нельзя. */
+  desync: boolean
   error: string | null
 }
 
@@ -104,7 +108,7 @@ export class OnlineRoom {
     const fighter = this.saved?.fighter ?? o.fighter
     this.state = {
       stage: 'connecting', fighters: [fighter, null], ready: false, peerReady: false, peerOnline: false,
-      quality: 'unknown', waiting: false, wantsNext: false, gone: false, error: null,
+      quality: 'unknown', waiting: false, wantsNext: false, gone: false, lost: false, desync: false, error: null,
     }
     this.client = createRoomClient({
       connect: o.connect, room: o.room, version: o.version, fighter, secret: this.saved?.secret, now: o.now,
@@ -152,12 +156,16 @@ export class OnlineRoom {
 
   private refresh(): void {
     const m = this.match
+    // Поединок отдан без доигранной схватки — кто-то пропал.
+    const forfeit = Boolean(m && m.match.over && !m.ended)
+    const mine = forfeit && m!.match.winner === this.started!.side
     this.set({
-      quality: this.client.quality(),
+      quality: this.client.quality(Boolean(m && !m.ended && !m.match.over)),
       waiting: m?.waiting ?? false,
       wantsNext: m?.wantsNext ?? false,
-      // Поединок отдан без доигранной схватки — значит, соперник пропал.
-      gone: this.state.gone || Boolean(m && m.match.over && !m.ended),
+      gone: this.state.gone || mine,
+      lost: forfeit && !mine,
+      desync: m?.desync ?? false,
     })
   }
 
@@ -197,7 +205,7 @@ export class OnlineRoom {
   private begin(): void {
     const { side, seed, fighters } = this.started!
     const { client } = this
-    const match = createOnlineMatch({ side, seed, fighters, send: client.send })
+    const match = createOnlineMatch({ side, seed, fighters, send: client.send, resumed: this.saved?.started })
     this.match = match
     if (this.saved) {
       this.saved.started = true

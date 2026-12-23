@@ -1,7 +1,7 @@
 import { tuning } from 'bout'
 
 const MAX_TICKS = 5
-/** Догоняя в сети, считаем не больше этого за кадр, чтобы экран не замирал; остальное — в следующих. */
+/** Дольше этого не копим и в сети: бой считается в тиках, а поток догоняющих сообщений сервер счёл бы за атаку. */
 const CATCH_UP_TICKS = 30
 
 export interface Loop {
@@ -9,7 +9,7 @@ export interface Loop {
   pause(): void
   resume(): void
   readonly paused: boolean
-  /** Для сети: тики пропускать нельзя, отставание не выбрасывается, а догоняется. */
+  /** Для сети: отставание до полусекунды догоняется, чтобы не держать соперника. */
   catchUp: boolean
 }
 
@@ -24,7 +24,7 @@ export function createLoop(tick: () => void, render: (dt: number) => void): Loop
       const dt = last === null ? 0 : Math.max(0, (nowMs - last) / 1000)
       last = nowMs
       if (!paused) {
-        acc += dt
+        acc = Math.min(acc + dt, CATCH_UP_TICKS * tuning.DT)
         let n = 0
         while (acc >= tuning.DT - 1e-6 && n < (catchUp ? CATCH_UP_TICKS : MAX_TICKS)) {
           tick()

@@ -27,7 +27,7 @@ export interface SessionOptions {
 }
 
 export interface SessionEvents {
-  /** Для звука и эффектов: сразу по предсказанию, без повторов после отката; часть может потом отмениться. */
+  /** Для звука и эффектов: сразу по предсказанию, без повторов после отката; часть может потом отмениться. `end` — только подтверждённый. */
   effects: BoutEvent[]
   /** Только то, что уже не изменится: по ним ведутся счёт и результат. */
   confirmed: BoutEvent[]
@@ -80,6 +80,8 @@ export function createSession(o: SessionOptions) {
     const events = tickBout(state, intents)
     happened.set(f, events)
     for (const e of events) {
+      // Конец схватки после отката часто сдвигается на соседний тик и прозвучал бы дважды.
+      if (e.type === 'end') continue
       const key = `${f}:${e.type}:${'side' in e ? e.side : 'winner' in e ? e.winner : ''}`
       if (seen.has(key)) continue
       seen.add(key)
@@ -119,6 +121,7 @@ export function createSession(o: SessionOptions) {
       const after = done + 1 < frame ? snapshots.get(done + 1)! : state
       const events = happened.get(done)!
       out.confirmed.push(...events)
+      out.effects.push(...events.filter((e) => e.type === 'end'))
       const over = events.some((e) => e.type === 'end')
       if (over) {
         endFrame = done

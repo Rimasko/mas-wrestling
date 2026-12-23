@@ -18,12 +18,14 @@ export function createPair(seed: number, link: LinkOptions, fighters: [FighterId
   let queue: { at: number; to: Side; text: string }[] = []
   /** Отрезанные: сообщения от них и к ним пропадают. */
   const cut = [false, false]
+  /** Односторонний обрыв: пропадает только то, что отправил он. */
+  const mute = [false, false]
 
   const sides = ([0, 1] as const).map((side) => {
-    const create = () => createOnlineMatch({
-      side, seed, fighters,
+    const create = (resumed = false) => createOnlineMatch({
+      side, seed, fighters, resumed,
       send: (m: PeerMessage) => {
-        if (cut[0] || cut[1] || rng() < (link.loss ?? 0)) return
+        if (cut[0] || cut[1] || mute[side] || rng() < (link.loss ?? 0)) return
         const at = now + Math.max(0, Math.round(link.latency + (rng() * 2 - 1) * link.jitter))
         queue.push({ at, to: side === 0 ? 1 : 0, text: JSON.stringify(m) })
       },
@@ -48,7 +50,7 @@ export function createPair(seed: number, link: LinkOptions, fighters: [FighterId
       },
       /** Как перезагрузка страницы: тот же игрок, но всё забыто. */
       reload() {
-        match = create()
+        match = create(true)
       },
       take, taken, effects, confirmed,
     }
@@ -57,6 +59,7 @@ export function createPair(seed: number, link: LinkOptions, fighters: [FighterId
   return {
     sides,
     cut,
+    mute,
     get now() {
       return now
     },
