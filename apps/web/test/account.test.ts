@@ -85,12 +85,39 @@ describe('турниры из аккаунта', () => {
     const account = await signedIn(career)
     await account.sync()
     server(career.getSnapshot().progress.finished)
-    career.erase()
+    account.erase()
     await account.sync()
     expect(ids(career)).toEqual([])
     const again = new Career(storage, ['ayaal', 'dyuluur'])
     await (await signedIn(again)).sync()
     expect(ids(again)).toHaveLength(1)
+  })
+
+  it('история не загрузилась, потом прогресс стёрли — в этом запуске её больше не просим', async () => {
+    server(stored)
+    history.mockRejectedValue(new Error('нет сети'))
+    const career = new Career(memory(), ['ayaal', 'dyuluur'])
+    const account = await signedIn(career)
+    await account.sync()
+    server(stored)
+    account.erase()
+    await account.sync()
+    expect(ids(career)).toEqual([])
+  })
+
+  it.each(['перенос', 'история'])('стёрли, пока шёл запрос (%s): стёртое не возвращается', async (kind) => {
+    server(stored)
+    const career = new Career(memory(), ['ayaal', 'dyuluur'])
+    const account = await signedIn(career)
+    const call = kind === 'перенос' ? sync : history
+    const real = call.getMockImplementation() as unknown as (arg: never) => Promise<never>
+    call.mockImplementationOnce(((arg: never) => {
+      account.erase()
+      return real(arg)
+    }) as never)
+    await account.sync()
+    await account.sync()
+    expect(ids(career)).toEqual([])
   })
 
   it('связь пропала на второй странице: первая сохранена, следующий перенос добирает остальное', async () => {

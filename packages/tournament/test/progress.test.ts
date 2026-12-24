@@ -169,11 +169,19 @@ describe('хранилище', () => {
   })
 
   it('новый турнир и турнир с сервера заменяют непонятый незаконченный', () => {
-    const p = { ...newProgress('d'), unread: { finished: [], current: { id: 'future' }, unlocked: [] } }
+    const p = { ...newProgress('d'), unread: { finished: [], current: { id: 'future', seed: 1, updatedAt: 0 }, unlocked: [] } }
     expect(start(SIX, p).unread.current).toBeNull()
     const server = { accepted: [], skipped: [], unlocked: [], current: start().current }
     expect(applySync(p, server, 'u1').unread.current).toBeNull()
-    expect(applySync(p, { ...server, current: null }, 'u1').unread.current).toEqual({ id: 'future' })
+    expect(applySync(p, { ...server, current: null }, 'u1').unread.current).toBe(p.unread.current)
+  })
+
+  it('турнир с сервера старше непонятого — непонятый остаётся', () => {
+    const current = start().current!
+    const future = { id: 'future', seed: 1, updatedAt: current.updatedAt + 1 }
+    const p = { ...newProgress('d'), unread: { finished: [], current: future, unlocked: [] } }
+    const next = applySync(p, { accepted: [], skipped: [], unlocked: [], current }, 'u1')
+    expect(next).toMatchObject({ current: null, unread: { current: future } })
   })
 
   it('круг считается по поединкам, а не по полю', () => {

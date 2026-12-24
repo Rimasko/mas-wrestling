@@ -9,7 +9,7 @@ export interface BoutRecord { seed: number; warnings: [number, number]; ms: numb
 
 export interface Challenge extends BoutRecord {
   me: FighterId; opp: FighterId; level: Level; stage: Stage | null; arena: ArenaId
-  /** Номер правил боя (`RULES`): при другом время несравнимо. */
+  /** Номер правил боя (`RULES`): при другом время несравнимо. 0 — ссылка первой сборки, без номера. */
   rules: number
   name: string
 }
@@ -54,13 +54,15 @@ export function parseChallenge(hash: string): Challenge | null {
   if (!place) return null
   if (!/^(0|-?[1-9]\d{0,9})$/.test(seed!) || (Number(seed) | 0) !== Number(seed)) return null
   if (!/^[01]{2}$/.test(warnings!) || !/^[1-9]\d{0,5}$/.test(ms!) || Number(ms) > MS_MAX) return null
-  if (!/^[1-9]\d{0,3}$/.test(rules!)) return null
+  // Первая сборка с вызовом писала вместо номера отпечаток исходников.
+  const old = /^[0-9a-f]{16}$/.test(rules!)
+  if (!old && !/^[1-9]\d{0,3}$/.test(rules!)) return null
   let name: string
   try { name = decodeURIComponent(rest.join('.')) } catch { return null }
   return {
     me, opp, level, stage: stage === '-' ? null : stage as Stage, arena: place,
     seed: Number(seed), warnings: [Number(warnings![0]), Number(warnings![1])], ms: Number(ms),
-    rules: Number(rules), name: cleanName(name),
+    rules: old ? 0 : Number(rules), name: cleanName(name),
   }
 }
 

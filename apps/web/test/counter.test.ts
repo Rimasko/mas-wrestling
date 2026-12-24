@@ -70,9 +70,10 @@ describe('счётчик', () => {
     expect(names(sent)).toEqual(['open', 'crash', 'desync'])
   })
 
-  it('чужая ошибка — не наша: расширения браузера падают сами', () => {
-    expect(isOwnError('https://a.b/assets/x.js', 'https://a.b')).toBe(true)
-    for (const file of ['', 'chrome-extension://q/x.js', 'https://a.b.evil/x.js']) expect(isOwnError(file, 'https://a.b'), file).toBe(false)
+  it('чужая ошибка — не наша: падают и расширения, и скрипты встроенных браузеров', () => {
+    for (const file of ['https://a.b/assets/x.js', 'https://a.b/src/ui/App.tsx?t=1']) expect(isOwnError(file, 'https://a.b'), file).toBe(true)
+    // Скрипт, который браузер сам вставил в страницу, падает с её адресом.
+    for (const file of ['', 'chrome-extension://q/x.js', 'https://a.b.evil/x.js', 'https://a.b/', 'https://a.b/?from=x.js', 'https://a.b/#x.js']) expect(isOwnError(file, 'https://a.b'), file).toBe(false)
   })
 
   it('метка только первого визита', async () => {

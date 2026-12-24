@@ -366,8 +366,10 @@ export function applySync(p: Progress, response: SyncResponse, accountId: string
   if (p.owner !== null && p.owner !== accountId) return p
   let { current, unread } = p
   const server = parseCurrent(response.current)
+  // Непонятый турнир новой сборки тоже наш: на сервере обычно лежит его прошлое.
+  const mine = current ?? unread.current as { updatedAt: number } | null
   // Турнир, который здесь уже закончен, не воскрешаем.
-  if (server && !p.finished.some((t) => t.id === server.id) && (!current || server.updatedAt > current.updatedAt)) {
+  if (server && !p.finished.some((t) => t.id === server.id) && (!mine || server.updatedAt > mine.updatedAt)) {
     current = server
     unread = { ...unread, current: null }
   }

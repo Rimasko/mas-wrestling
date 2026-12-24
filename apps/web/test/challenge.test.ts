@@ -21,7 +21,12 @@ describe('ссылка-вызов', () => {
     const at = (rules: string) => parseChallenge(`#vs=1.keskil.ivan.easy.-.gym.5.00.60000.${rules}.Нина`)
     expect(at('1')!.rules).toBe(1)
     expect(at('9999')!.rules).toBe(9999)
-    for (const bad of ['0', '01', '-1', '1e3', '10000', '', '0123456789abcdef']) expect(at(bad), bad).toBeNull()
+    for (const bad of ['0', '01', '-1', '1e3', '10000', '', '0123456789abcde']) expect(at(bad), bad).toBeNull()
+  })
+  it('ссылка первой сборки, с отпечатком вместо номера, — вызов, но время не сравнить', () => {
+    const old = parseChallenge('#vs=1.keskil.ivan.easy.-.gym.5.00.60000.0123456789abcdef.Нина')!
+    expect(old).toMatchObject({ me: 'keskil', opp: 'ivan', ms: 60000, name: 'Нина' })
+    expect(verdict(old, 0, 1000, 1)).toBe('incomparable')
   })
   it('имя чистится и режется', () => {
     expect(cleanName('  a\u0007\u202eb  ')).toBe('ab')

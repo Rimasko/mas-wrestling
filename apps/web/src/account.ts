@@ -46,7 +46,7 @@ export class Account {
   private state: AccountState = { config: null, me: null, notice: null }
   private listeners = new Set<() => void>()
   private syncing: Promise<void> | null = null
-  /** История за этот запуск уже сверена. Второй раз нельзя: «Стереть прогресс» вернуло бы всё в ту же секунду. */
+  /** История в этом запуске больше не нужна: уже сверена или прогресс стёрли, и она вернула бы его в ту же секунду. */
   private checked = false
 
   constructor(private career: Career) {}
@@ -113,7 +113,7 @@ export class Account {
         accepted += response.accepted.length
         total = response.total ?? 0
       }
-      if (!this.checked) this.checked = total <= accepted || await this.pull(me.id)
+      if (!this.checked && (total <= accepted || await this.pull(me.id))) this.checked = true
     } catch {
       // Нет сети или сервер занят: повторим при следующем запуске, по id ничего не удвоится.
       this.set({ notice: 'Прогресс пока не отправлен: попробуем позже.' })
@@ -137,8 +137,14 @@ export class Account {
       return false
     } finally {
       // Разом, а не по странице: каждая запись прогресса начинает новый перенос.
-      if (this.state.me?.id === accountId) this.career.addHistory(list, accountId)
+      if (!this.checked && this.state.me?.id === accountId) this.career.addHistory(list, accountId)
     }
+  }
+
+  /** «Стереть прогресс»: записи аккаунта вернутся при следующем запуске, не раньше. */
+  erase(): void {
+    this.checked = true
+    this.career.erase()
   }
 
   /** Текст ошибки или `null`. */

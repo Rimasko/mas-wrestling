@@ -184,8 +184,12 @@ export function createCounter({ storage, now, send }: CounterDeps): Counter {
   }
 }
 
-/** Ошибка из файлов игры, а не из расширения браузера. */
-export const isOwnError = (filename: string, origin: string): boolean => filename.startsWith(`${origin}/`)
+/**
+ * Ошибка из файлов игры, а не из расширения браузера. Адреса сайта мало: встроенные браузеры вставляют в страницу
+ * свои скрипты, и те падают с её адресом.
+ */
+export const isOwnError = (filename: string, origin: string): boolean =>
+  filename.startsWith(`${origin}/`) && /^[^?#]+\.[jt]sx?($|\?)/.test(filename)
 
 /** Достаёт метку и убирает `from` из адреса; null — параметра не было. */
 export function takeTag(url: URL): string | null {
