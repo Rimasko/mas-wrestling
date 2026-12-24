@@ -27,6 +27,8 @@ export interface Fight {
   warnings?: [number, number]
   /** Seed схватки; без него идёт по порядку. */
   seed?: number
+  /** Уже выигранные схватки этого поединка: из них и новых выбирается лучшая. */
+  wins?: BoutRecord[]
   /** Одиночная схватка (вызов): «ещё раз» повторяет её же — с тем же `seed` и предупреждениями. */
   single?: boolean
   /** Схватка началась: прозвучало «Чэ!» или кто-то его опередил. Может вызываться не раз. */
@@ -151,7 +153,7 @@ export class Game {
     this.drop()
     this.fight = fight
     this.fighters = fight.fighters
-    this.wins = []
+    this.wins = [...(fight.wins ?? [])]
     this.match = createMatch(fight.untilWinner)
     if (fight.score) {
       this.match.score = [...fight.score]

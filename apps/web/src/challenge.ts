@@ -32,9 +32,9 @@ export function cleanName(raw: string): string {
   return [...raw.replace(INVISIBLE, '').trim()].slice(0, NAME_MAX).join('').trim()
 }
 
-/** Точку и скобку в конце ссылки мессенджеры отрезают как знак препинания — кодируем и их. */
+/** Точку, скобку, `_`, `~` и `-` в конце ссылки мессенджеры отрезают как знак препинания — кодируем и их. */
 const encodeName = (name: string) =>
-  encodeURIComponent(name).replace(/[.!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+  encodeURIComponent(name).replace(/[.!'()*_~-]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 
 export function challengeHash(c: Challenge): string {
   // Имя последним. Чистим и здесь: на половине суррогатной пары encodeURIComponent бросает.

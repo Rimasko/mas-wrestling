@@ -31,9 +31,9 @@ export function Result({ match, bout, fighters, notes = [], nextLabel = match.ov
       {notes.map((note) => <p key={note} className="note">{note}</p>)}
       <div className="row">
         {onNext && <button className="btn primary" autoFocus {...tap(onNext)}>{nextLabel}</button>}
-        {/* Не `tap()`: право на `navigator.share` даёт только обычное нажатие. */}
-        {onShare && <button className="btn" onClick={onShare}>Поделиться</button>}
         {onMenu && <button className="btn" {...tap(onMenu)}>Меню</button>}
+        {/* Не `tap()`: право на `navigator.share` даёт только обычное нажатие. Последней: появляется позже и не должна сдвигать «Меню». */}
+        {onShare && <button className="btn" onClick={onShare}>Поделиться</button>}
       </div>
     </div>
   )

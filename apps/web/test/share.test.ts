@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseChallenge } from '../src/challenge.ts'
 import { cardText, victory } from '../src/share/card.ts'
 import type { CardData } from '../src/share/card.ts'
-import { send } from '../src/share/send.ts'
+import { createSharer, send } from '../src/share/send.ts'
+import { ChallengeResult } from '../src/ui/screens/ChallengeResult.tsx'
+import { Help } from '../src/ui/screens/Help.tsx'
 import { Result } from '../src/ui/screens/Result.tsx'
 
 const data: CardData = { fighter: 'keskil', opponent: 'ivan', score: [2, 0], name: '', ms: 14230, host: 'x.test' }
@@ -61,6 +63,68 @@ describe('кнопка «Поделиться»', () => {
   it('есть только с обработчиком: пока картинка не готова, кнопки нет', () => {
     expect(html()).not.toContain('Поделиться')
     expect(html(() => {})).toContain('Поделиться')
+  })
+  it('стоит последней: появляется позже и не должна сдвигать «Меню»', () => {
+    const common = { match: createMatch(), bout: createBout(1), fighters: ['ayaal', 'dyuluur'] as ['ayaal', 'dyuluur'], onShare: () => {} }
+    const challenge = parseChallenge('#vs=1.ayaal.dyuluur.easy.-.gym.5.00.60000.0000000000000000.')!
+    for (const markup of [
+      renderToStaticMarkup(createElement(Result, { ...common, onNext: () => {}, onMenu: () => {} })),
+      renderToStaticMarkup(createElement(ChallengeResult, { ...common, challenge, onAgain: () => {}, onMenu: () => {} })),
+    ]) {
+      expect(markup.indexOf('Поделиться')).toBeGreaterThan(markup.indexOf('Меню'))
+    }
+  })
+})
+
+describe('справка перед первым боем', () => {
+  const html = (single?: boolean) => renderToStaticMarkup(createElement(Help, { single, onDone: () => {}, onBack: () => {} }))
+  it('перед вызовом не обещает «до двух побед»', () => {
+    expect(html()).toContain('Бой до двух побед.')
+    expect(html(true)).toContain('Вызов — одна схватка.')
+    expect(html(true)).not.toContain('двух побед')
+  })
+})
+
+describe('повторные нажатия «Поделиться»', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const make = () => ({ file: new File(['x'], 'mas.png', { type: 'image/png' }), url: 'u' })
+  const settle = () => new Promise((done) => setTimeout(done))
+  /** Системное меню, которое висит, пока тест его не закроет отказом. */
+  const hanging = () => {
+    const rejects: ((e: Error) => void)[] = []
+    const share = vi.fn(() => new Promise<void>((_, reject) => { rejects.push(reject) }))
+    vi.stubGlobal('navigator', { canShare: () => true, share })
+    return { share, fail: () => rejects.shift()!(new DOMException('', 'NotAllowedError')) }
+  }
+
+  it('пока идёт отправка, второе нажатие не считается', async () => {
+    const { share, fail } = hanging()
+    const card = make()
+    const [started, fallback] = [vi.fn(), vi.fn()]
+    const press = createSharer(() => card, started, fallback)
+    press(card)
+    press(card)
+    expect([share.mock.calls.length, started.mock.calls.length]).toEqual([1, 1])
+    fail()
+    await settle()
+    expect(fallback).toHaveBeenCalledOnce()
+    press(card)
+    expect(share).toHaveBeenCalledTimes(2)
+  })
+
+  it('поздний отказ по прошлой карточке запасной экран не открывает, а новой карточкой делиться можно', async () => {
+    const { share, fail } = hanging()
+    const [old, next] = [make(), make()]
+    let current = old
+    const fallback = vi.fn()
+    const press = createSharer(() => current, () => {}, fallback)
+    press(old)
+    current = next
+    press(next)
+    expect(share).toHaveBeenCalledTimes(2)
+    fail()
+    await settle()
+    expect(fallback).not.toHaveBeenCalled()
   })
 })
 

@@ -39,9 +39,9 @@ describe('ссылка-вызов', () => {
     expect(parseChallenge(hash.slice(0, -2))).toBeNull() // обрезанный отпечаток не проходит
   })
   it('ссылка с именем не кончается знаком препинания', () => {
-    for (const name of ['Айта.', 'Айта)', "a!'(*"]) {
+    for (const name of ['Айта.', 'Айта)', "a!'(*", 'Айта_', 'Айта~', 'Айта-', '_a_~-']) {
       const hash = challengeHash({ ...C, name })
-      expect(hash, name).not.toMatch(/[.!'()*]$/)
+      expect(hash, name).not.toMatch(/[.!'()*_~-]$/)
       expect(parseChallenge(hash)?.name).toBe(name)
     }
   })

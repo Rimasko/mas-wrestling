@@ -17,7 +17,7 @@ import type { ArenaId } from '../scene/arenas/index.ts'
 import { hasModel } from '../scene/roster.ts'
 import type { Quality } from '../scene/view.ts'
 import { drawCard, victory } from '../share/card.ts'
-import { send } from '../share/send.ts'
+import { createSharer } from '../share/send.ts'
 import { Hud } from './Hud.tsx'
 import { NetStatus } from './NetStatus.tsx'
 import { Pad } from './Pad.tsx'
@@ -107,6 +107,8 @@ export function App({ game, career, account, resumed }: {
   const [back, setBack] = useState<Page>('menu')
   const loginDeclined = useRef(false)
   const inMenu = screen === 'menu'
+  // Пришедшему по вызову заставка и сцена за ней готовят бойцов из ссылки: с ними начнётся первый бой.
+  const splashPair: [FighterId, FighterId] = challenge ? [challenge.me, challenge.opp] : pair
   // Арену поединка задаёт турнир или комната; в меню и свободном бою — выбранная игроком.
   // В меню на площадке стоит выбранная пара, в бою — та, что борется.
   const finished = outcome?.finished ?? null
@@ -114,7 +116,7 @@ export function App({ game, career, account, resumed }: {
   const { failed, enableSound } = useStage(game, canvas, {
     arena: fightArena ?? intro?.fight.arena ?? (awarded ? 'pro' : arena),
     quality, sound, menu: inMenu, award: awarded?.fighter ?? null,
-    fighters: inMenu ? intro?.fight.fighters ?? pair : fighters,
+    fighters: inMenu ? intro?.fight.fighters ?? (page === 'splash' ? splashPair : pair) : fighters,
   })
 
   useEffect(() => bindKeyboard(window, game.input), [game])
@@ -136,10 +138,10 @@ export function App({ game, career, account, resumed }: {
   }
 
   const clearHash = () => history.replaceState(null, '', location.pathname + location.search)
-  /** Вышли из вызова: перезагрузка не должна начинать его снова. */
+  /** Вышли из вызова: перезагрузка не должна начинать его снова. Другую, вставленную тем временем ссылку не трогаем. */
   const dropChallenge = () => {
     setChallenge(null)
-    if (location.hash.startsWith('#vs=')) clearHash()
+    if (challenge && JSON.stringify(parseChallenge(location.hash)) === JSON.stringify(challenge)) clearHash()
   }
   const joinRoom = (target: Invite, fighter: FighterId) => {
     history.replaceState(null, '', roomHash(target))
@@ -417,10 +419,12 @@ export function App({ game, career, account, resumed }: {
       setShareSheet(false)
     }
   }, [won])
-  const share = card ? () => {
-    counter.shared()
-    void send(card.file, card.url).then((sent) => { if (sent === 'fallback') setShareSheet(true) })
-  } : undefined
+  const shownCard = useRef(card)
+  shownCard.current = card
+  const [sharer] = useState(() => createSharer<NonNullable<typeof card>>(
+    () => shownCard.current, () => counter.shared(), () => setShareSheet(true),
+  ))
+  const share = card ? () => sharer(card) : undefined
 
   const backFromIntro = () => {
     setIntro(null)
@@ -458,7 +462,7 @@ export function App({ game, career, account, resumed }: {
       {screen === 'bout' && !paused && <Pad game={game} />}
       {screen === 'bout' && mode === 'net' && online && !online.gone && <NetStatus state={online} />}
 
-      {inMenu && !intro && page === 'splash' && <Splash pair={pair} onStart={enter} />}
+      {inMenu && !intro && page === 'splash' && <Splash key={splashPair.join()} pair={splashPair} onStart={enter} />}
       {mainMenu && (
         <Menu
           onContinue={current ? () => setPage('bracket') : undefined}
@@ -521,10 +525,11 @@ export function App({ game, career, account, resumed }: {
         />
       )}
       {inMenu && intro?.step === 'help' && (
-        <Help onBack={backFromIntro} onDone={() => { save('help', 'seen'); setIntro({ ...intro, step: 'versus' }) }} />
+        <Help single={intro.fight.single} onBack={backFromIntro} onDone={() => { save('help', 'seen'); setIntro({ ...intro, step: 'versus' }) }} />
       )}
       {inMenu && intro?.step === 'versus' && (
-        <Versus pair={intro.fight.fighters} subtitle={intro.subtitle} held={held} onDone={() => launch(intro.fight)} />
+        // Новая ссылка во время «против» — новый отсчёт: прежний начал бы старый бой.
+        <Versus key={intro.subtitle + JSON.stringify(intro.fight)} pair={intro.fight.fighters} subtitle={intro.subtitle} held={held} onDone={() => launch(intro.fight)} />
       )}
 
       {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? tournamentResult() : snapshot.single && challenge ? (

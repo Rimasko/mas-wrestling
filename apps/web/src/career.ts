@@ -4,6 +4,7 @@ import {
   applySync, loadProgress, newProgress, nextBout, parseProgress, PROGRESS_KEY, recordTournamentBout, saveProgress, STAGES, startTournament,
 } from 'tournament'
 import type { BoutOutcome, BoutRecord, CurrentTournament, KeyValue, Progress, SyncResponse } from 'tournament'
+import type { BoutRecord as Win } from './challenge.ts'
 import type { Fight } from './game.ts'
 import { hasModel } from './scene/roster.ts'
 
@@ -40,6 +41,14 @@ export interface CareerState {
 const liveMark = (c: CurrentTournament): string => `${c.id}:${c.matches.length}:${c.bouts.length}`
 /** Засчитанное поражение без боя: сдача. */
 const FORFEIT: BoutRecord = { winner: 1, reason: 'pulled', seconds: 0, warnings: [0, 0] }
+
+/** Победы идущего поединка: условия каждой восстанавливаются по схваткам, сыгранным до неё. */
+const wins = (c: CurrentTournament): Win[] => c.bouts.flatMap((bout, i) => {
+  if (bout.winner !== 0) return []
+  const { seed, match } = nextBout({ ...c, bouts: c.bouts.slice(0, i) })
+  // `| 0` — таким seed становится в игре, и таким он уходит в ссылку.
+  return [{ seed: seed | 0, warnings: match.warnings, ms: Math.round(bout.seconds * 1000) }]
+})
 
 /** Прогресс игрока и ход турнира: единственное место, где они меняются и сохраняются. */
 export class Career {
@@ -107,6 +116,7 @@ export class Career {
       score: next.match.score,
       warnings: next.match.warnings,
       seed: next.seed,
+      wins: wins(c),
       untilWinner: true,
       onStart: () => {
         this.live = liveMark(c)

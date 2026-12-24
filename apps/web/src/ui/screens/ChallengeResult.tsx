@@ -33,9 +33,9 @@ export function ChallengeResult({ challenge, match, bout, fighters, onAgain, onM
       {outdated && <p className="note">Правила обновились, время не сравнить.</p>}
       <div className="row">
         <button className="btn primary" autoFocus {...tap(onAgain)}>Ещё раз</button>
-        {/* Не `tap()`: право на `navigator.share` даёт только обычное нажатие. */}
-        {onShare && <button className="btn" onClick={onShare}>Поделиться</button>}
         <button className="btn" {...tap(onMenu)}>Меню</button>
+        {/* Не `tap()`: право на `navigator.share` даёт только обычное нажатие. Последней: появляется позже и не должна сдвигать «Меню». */}
+        {onShare && <button className="btn" onClick={onShare}>Поделиться</button>}
       </div>
     </div>
   )
