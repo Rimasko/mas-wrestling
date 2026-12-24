@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FighterId } from 'bout'
+import { counter } from '../../counter.ts'
 import { fetchAthlete } from '../../scene/athlete.ts'
 import { ROSTER } from '../../scene/roster.ts'
 import { Ornament } from '../Ornament.tsx'
@@ -28,6 +29,7 @@ export function Splash({ pair, onStart }: { pair: readonly FighterId[]; onStart:
     for (const job of jobs) void job.catch(() => {}).then(() => { if (live) setShare(++done / jobs.length) })
     return () => { live = false }
   }, [])
+  useEffect(() => { if (share === 1) counter.loaded() }, [share])
   return (
     <div className="screen sheet splash">
       <Ornament />

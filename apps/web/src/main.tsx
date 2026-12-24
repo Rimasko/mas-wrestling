@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { Account } from './account.ts'
 import { Career } from './career.ts'
+import { counter } from './counter.ts'
 import { Game } from './game.ts'
 import { connectRoom, parseRoomHash, savedRoom, tabStorage } from './net/online.ts'
 import './ui/fonts.css'
@@ -9,6 +10,7 @@ import './ui/screens.css'
 import { App } from './ui/App.tsx'
 
 const game = new Game()
+counter.watch(game)
 // Создаётся один раз вне React: строгий режим дважды засчитал бы брошенную схватку.
 const career = new Career()
 const account = new Account(career)
