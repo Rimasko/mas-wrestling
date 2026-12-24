@@ -49,6 +49,9 @@ export interface FinishedTournament {
   score: number
   finishedAt: number
   matches: MatchRecord[]
+  /** Сетка выводится из них; у прежних записей их нет. */
+  seed?: number
+  roster?: FighterId[]
 }
 
 export interface Progress {
@@ -93,7 +96,7 @@ function parseBout(v: unknown): BoutRecord | null {
   if (!isObj(v) || !oneOf([0, 1, null] as const, v.winner) || !isNum(v.seconds)) return null
   if (!oneOf(END_REASONS, v.reason)) return null
   const w = Array.isArray(v.warnings) && isNum(v.warnings[0]) && isNum(v.warnings[1]) ? v.warnings : [0, 0]
-  return { winner: v.winner, reason: v.reason, seconds: v.seconds, warnings: [w[0], w[1]] }
+  return { winner: v.winner, reason: v.reason, seconds: v.seconds, warnings: [w[0], w[1]], ...(isNum(v.rules) && { rules: v.rules }) }
 }
 
 function parseMatch(v: unknown): MatchRecord | null {
@@ -112,6 +115,8 @@ function parseFinished(v: unknown): FinishedTournament | null {
     id: v.id, division: v.division, size: v.size, level: v.level, fighter: v.fighter,
     champion: v.champion === true, replayUsed: v.replayUsed === true,
     score: v.score, finishedAt: v.finishedAt, matches: list(v.matches, parseMatch),
+    ...(isNum(v.seed) && { seed: v.seed }),
+    ...(Array.isArray(v.roster) && { roster: list(v.roster, (x) => (isFighter(x) ? x : null)) }),
   }
 }
 
@@ -284,7 +289,7 @@ export function recordTournamentBout(p: Progress, bout: BoutRecord, now: number)
     id: c.id, division: c.division, size: bracketSize(c.roster.length)!, level: c.level, fighter: c.fighter,
     champion: cup, replayUsed: c.replayUsed,
     score: matches.reduce((sum, m) => sum + m.score, cup ? cupBonus(c.level, c.replayUsed) : 0),
-    finishedAt: now, matches,
+    finishedAt: now, matches, seed: c.seed, roster: c.roster,
   }
   next.current = null
   next.finished = [...p.finished, finished]

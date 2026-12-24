@@ -8,6 +8,8 @@ export interface BoutRecord {
   seconds: number
   /** Предупреждения после схватки: без них не восстановить поединок после перезагрузки. */
   warnings: [number, number]
+  /** Номер правил (`RULES`), по которым шёл бой; у прежних записей его нет. */
+  rules?: number
 }
 
 export const LEVEL_MULT: Record<Level, number> = { easy: 1, normal: 1.5, hard: 2 }

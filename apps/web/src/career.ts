@@ -1,4 +1,4 @@
-import { FIGHTER_IDS, FIGHTERS } from 'bout'
+import { FIGHTER_IDS, FIGHTERS, RULES } from 'bout'
 import type { BoutState, FighterId, Level } from 'bout'
 import {
   applySync, loadProgress, newProgress, nextBout, parseProgress, PROGRESS_KEY, recordTournamentBout, saveProgress, STAGES, startTournament,
@@ -40,7 +40,7 @@ export interface CareerState {
 
 const liveMark = (c: CurrentTournament): string => `${c.id}:${c.matches.length}:${c.bouts.length}`
 /** Засчитанное поражение без боя: сдача. */
-const FORFEIT: BoutRecord = { winner: 1, reason: 'pulled', seconds: 0, warnings: [0, 0] }
+const FORFEIT: BoutRecord = { winner: 1, reason: 'pulled', seconds: 0, warnings: [0, 0], rules: RULES }
 
 /** Победы идущего поединка: условия каждой восстанавливаются по схваткам, сыгранным до неё. */
 const wins = (c: CurrentTournament): Win[] => c.bouts.flatMap((bout, i) => {
@@ -133,7 +133,7 @@ export class Career {
 
   record(bout: BoutState): void {
     this.write({
-      winner: bout.winner, reason: bout.reason!, seconds: bout.t, warnings: [bout.warnings[0], bout.warnings[1]],
+      winner: bout.winner, reason: bout.reason!, seconds: bout.t, warnings: [bout.warnings[0], bout.warnings[1]], rules: RULES,
     })
   }
 

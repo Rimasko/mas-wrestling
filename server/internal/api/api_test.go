@@ -85,8 +85,15 @@ func (s *site) want(status int, method, path, body string, header ...string) map
 	return out
 }
 
-const tournament = `{"id":"t1","division":"men","size":8,"level":"normal","fighter":"ayaal","champion":true,"replayUsed":false,"score":796,"finishedAt":1798000000,
-"matches":[{"id":"t1:1","stage":1,"opponent":"aisen","won":true,"wins":2,"losses":0,"score":346,"bouts":[{"winner":0,"reason":"pulled","seconds":17.5},{"winner":null,"reason":"time","seconds":60}]}]}`
+// dryCup — турнир из образца contract/tournaments.json: 1479 очков.
+func dryCup(t *testing.T) string {
+	t.Helper()
+	raw, err := json.Marshal(samples(t)["dry-cup"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
 
 func TestAccountAndSync(t *testing.T) {
 	s := newSite(t, nil)
@@ -111,17 +118,17 @@ func TestAccountAndSync(t *testing.T) {
 	}
 
 	body := `{"unlocked":["ayaal","никто"],"current":{"id":"c1","division":"men","level":"easy","fighter":"ayaal","seed":1,"stage":0,"matches":[],"updatedAt":5},
-	"tournaments":[` + tournament + `,{"id":"bad","division":"men","size":8,"level":"normal","fighter":"tuyaara","score":1},{"id":"big","score":"много"}]}`
+	"tournaments":[` + dryCup(t) + `,{"id":"bad","division":"men","size":8,"level":"normal","fighter":"tuyaara","score":1},{"id":"big","score":"много"}]}`
 	for range 2 {
 		got := s.want(200, "POST", "/api/sync", body)
 		raw, _ := json.Marshal(got)
-		want := `{"accepted":["t1"],"current":{"division":"men","fighter":"ayaal","id":"c1","level":"easy","matches":[],"seed":1,"stage":0,"updatedAt":5},"skipped":["bad","big"],"unlocked":["ayaal"]}`
+		want := `{"accepted":["dry-cup"],"current":{"division":"men","fighter":"ayaal","id":"c1","level":"easy","matches":[],"seed":1,"stage":0,"updatedAt":5},"skipped":["bad","big"],"unlocked":["ayaal"]}`
 		if string(raw) != want {
 			t.Fatal(string(raw))
 		}
 	}
 	rows := s.want(200, "GET", "/api/leaderboard?board=best&division=men", "")["rows"].([]any)
-	if len(rows) != 1 || rows[0].(map[string]any)["score"] != 796.0 || rows[0].(map[string]any)["nickname"] != "Эрэл <b>" {
+	if len(rows) != 1 || rows[0].(map[string]any)["score"] != 1479.0 || rows[0].(map[string]any)["nickname"] != "Эрэл <b>" {
 		t.Fatal(rows)
 	}
 	s.want(400, "GET", "/api/leaderboard?board=all&division=men", "")
@@ -159,16 +166,26 @@ func TestCSRFAndDevGuard(t *testing.T) {
 func TestImpossibleResults(t *testing.T) {
 	s := newSite(t, nil)
 	s.want(204, "POST", "/api/auth/dev", `{"subject":"a","consent":true}`)
-	future := fmt.Sprint(time.Now().Add(48 * time.Hour).UnixMilli())
-	for _, bad := range []string{
-		strings.Replace(tournament, `"score":796`, `"score":10000`, 1),
-		strings.Replace(tournament, `1798000000`, future, 1),
-		`{"id":"t1","division":"men","size":8,"level":"hard","fighter":"ayaal","champion":true,"score":600,"finishedAt":1,"matches":[]}`,
-	} {
-		got := s.want(200, "POST", "/api/sync", `{"tournaments":[`+bad+`]}`)
-		if len(got["accepted"].([]any)) != 0 {
+	cup := samples(t)["dry-cup"]
+	late := clone(t, cup)
+	late.FinishedAt = time.Now().Add(48 * time.Hour).UnixMilli()
+	short := clone(t, cup)
+	short.Matches = short.Matches[:2]
+	for _, bad := range []store.Tournament{late, short} {
+		raw, _ := json.Marshal(bad)
+		got := s.want(200, "POST", "/api/sync", `{"tournaments":[`+string(raw)+`]}`)
+		if len(got["accepted"].([]any)) != 0 || len(got["skipped"].([]any)) != 1 {
 			t.Fatal(got)
 		}
+	}
+	// Завышенные очки не мешают: сервер считает сам.
+	greedy := clone(t, cup)
+	greedy.Score = 9240
+	raw, _ := json.Marshal(greedy)
+	s.want(200, "POST", "/api/sync", `{"tournaments":[`+string(raw)+`]}`)
+	rows := s.want(200, "GET", "/api/leaderboard?board=best&division=men", "")["rows"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["score"] != float64(cup.Score) {
+		t.Fatal(rows)
 	}
 }
 

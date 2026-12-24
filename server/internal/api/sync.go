@@ -11,55 +11,44 @@ import (
 	"mas/server/internal/store"
 )
 
-// Бой сервер не проверяет, но невозможное не берёт: иначе одна выдуманная запись
-// навсегда заняла бы верх общей таблицы.
+// Самих боёв сервер не видел, поэтому выдуманные, но возможные схватки проходят. Всё, что
+// из них следует, он считает сам (score.go), а невозможное не берёт.
 const (
-	maxBatch   = 100
-	maxMatches = 16
-	maxBouts   = 20
-	maxTime    = 1e13 // миллисекунды
-	// По формуле очков клиента (packages/tournament/src/score.ts) на трудном уровне:
-	// две мгновенные победы всухую и кубок без переигровки.
-	maxMatchScore = 540
-	maxCupBonus   = 600
-	maxClockSkew  = 24 * time.Hour
+	maxBatch     = 100
+	maxMatches   = 4 // три круга и переигровка
+	maxBouts     = 20
+	maxWarnings  = 2
+	maxRules     = 9999
+	maxTime      = 1e13 // миллисекунды
+	maxClockSkew = 24 * time.Hour
 )
 
 var (
-	idPattern     = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	reasonPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{0,32}$`)
+	idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	// Клиент нумерует поединки внутри турнира как «<id турнира>:<номер>».
 	matchPattern = regexp.MustCompile(`^[A-Za-z0-9_:-]{1,72}$`)
 )
 
 func within[T int | int64 | float64](v, hi T) bool { return v >= 0 && v <= hi }
 
+// validTournament проверяет форму записи; возможен ли такой ход турнира, решает recount.
 func validTournament(t store.Tournament) bool {
-	if !idPattern.MatchString(t.ID) || !game.Division(t.Division) || !game.Level(t.Level) ||
-		game.Fighters[t.Fighter] != t.Division || t.Size < 2 || t.Size > 8 ||
-		!within(t.FinishedAt, time.Now().Add(maxClockSkew).UnixMilli()) || len(t.Matches) > maxMatches {
+	if !idPattern.MatchString(t.ID) || !game.Division(t.Division) || !game.Level(t.Level) || game.Fighters[t.Fighter] != t.Division ||
+		!within(t.FinishedAt, time.Now().Add(maxClockSkew).UnixMilli()) || len(t.Matches) > maxMatches || !validOrigin(t) {
 		return false
 	}
-	limit := 0
-	if t.Champion {
-		if len(t.Matches) == 0 {
-			return false
-		}
-		limit = maxCupBonus
-	}
 	for _, m := range t.Matches {
-		limit += m.Score
-		if !matchPattern.MatchString(m.ID) || game.Fighters[m.Opponent] != t.Division || !within(m.Stage, 8) ||
-			!within(m.Wins, maxBouts) || !within(m.Losses, maxBouts) || !within(m.Score, maxMatchScore) || len(m.Bouts) > maxBouts {
+		if !matchPattern.MatchString(m.ID) || game.Fighters[m.Opponent] != t.Division || len(m.Bouts) > maxBouts {
 			return false
 		}
 		for _, b := range m.Bouts {
-			if b.Winner != nil && !within(*b.Winner, 1) || !reasonPattern.MatchString(b.Reason) || !within(b.Seconds, 3600) {
+			if b.Winner != nil && !within(*b.Winner, 1) || !game.Reason(b.Reason) || !within(b.Seconds, 3600) ||
+				!within(b.Warnings[0], maxWarnings) || !within(b.Warnings[1], maxWarnings) || !within(b.Rules, maxRules) {
 				return false
 			}
 		}
 	}
-	return within(t.Score, limit)
+	return true
 }
 
 func parseCurrent(raw json.RawMessage) (*store.Current, bool) {
@@ -108,7 +97,7 @@ func (s *Server) sync(w http.ResponseWriter, r *http.Request) {
 	valid, invalid := []store.Tournament{}, []string{}
 	for _, raw := range q.Tournaments {
 		var t store.Tournament
-		if json.Unmarshal(raw, &t) == nil && validTournament(t) {
+		if json.Unmarshal(raw, &t) == nil && validTournament(t) && recount(&t) {
 			valid = append(valid, t)
 		} else if idPattern.MatchString(t.ID) {
 			invalid = append(invalid, t.ID)

@@ -1,0 +1,667 @@
+[
+  {
+    "id": "dry-cup",
+    "division": "men",
+    "size": 8,
+    "level": "normal",
+    "fighter": "ayaal",
+    "champion": true,
+    "replayUsed": false,
+    "score": 1479,
+    "finishedAt": 1798000000000,
+    "matches": [
+      {
+        "id": "dry-cup:1",
+        "stage": 1,
+        "opponent": "ivan",
+        "won": true,
+        "wins": 2,
+        "losses": 0,
+        "score": 346,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 17,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 22,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      },
+      {
+        "id": "dry-cup:2",
+        "stage": 2,
+        "opponent": "aisen",
+        "won": true,
+        "wins": 2,
+        "losses": 0,
+        "score": 328,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 20,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 31,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      },
+      {
+        "id": "dry-cup:3",
+        "stage": 3,
+        "opponent": "dyuluur",
+        "won": true,
+        "wins": 2,
+        "losses": 0,
+        "score": 355,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 14,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 19,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      }
+    ],
+    "seed": 2024,
+    "roster": [
+      "ayaal",
+      "dyuluur",
+      "aisen",
+      "keskil",
+      "ivan",
+      "sandal"
+    ]
+  },
+  {
+    "id": "replayed-cup",
+    "division": "men",
+    "size": 4,
+    "level": "hard",
+    "fighter": "ayaal",
+    "champion": true,
+    "replayUsed": true,
+    "score": 1108,
+    "finishedAt": 1798000000000,
+    "matches": [
+      {
+        "id": "replayed-cup:1",
+        "stage": 2,
+        "opponent": "aisen",
+        "won": false,
+        "wins": 1,
+        "losses": 2,
+        "score": 0,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 12,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 1,
+            "reason": "fell",
+            "seconds": 30,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 1,
+            "reason": "fell",
+            "seconds": 9,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      },
+      {
+        "id": "replayed-cup:2",
+        "stage": 2,
+        "opponent": "aisen",
+        "won": true,
+        "wins": 2,
+        "losses": 1,
+        "score": 398,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 12,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 1,
+            "reason": "fell",
+            "seconds": 30,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 9,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      },
+      {
+        "id": "replayed-cup:3",
+        "stage": 3,
+        "opponent": "dyuluur",
+        "won": true,
+        "wins": 2,
+        "losses": 0,
+        "score": 410,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 5,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 61,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      }
+    ],
+    "seed": 2024,
+    "roster": [
+      "ayaal",
+      "dyuluur",
+      "aisen",
+      "keskil"
+    ]
+  },
+  {
+    "id": "champion-duel",
+    "division": "men",
+    "size": 2,
+    "level": "easy",
+    "fighter": "ayaal",
+    "champion": true,
+    "replayUsed": false,
+    "score": 545,
+    "finishedAt": 1798000000000,
+    "matches": [
+      {
+        "id": "champion-duel:1",
+        "stage": 3,
+        "opponent": "dyuluur",
+        "won": true,
+        "wins": 2,
+        "losses": 0,
+        "score": 245,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 16.2,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 8,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      }
+    ],
+    "seed": 2024,
+    "roster": [
+      "ayaal",
+      "dyuluur"
+    ]
+  },
+  {
+    "id": "women-final",
+    "division": "women",
+    "size": 2,
+    "level": "normal",
+    "fighter": "tuyaara",
+    "champion": true,
+    "replayUsed": false,
+    "score": 703,
+    "finishedAt": 1798000000000,
+    "matches": [
+      {
+        "id": "women-final:1",
+        "stage": 3,
+        "opponent": "sardaana",
+        "won": true,
+        "wins": 2,
+        "losses": 1,
+        "score": 253,
+        "bouts": [
+          {
+            "winner": 1,
+            "reason": "fell",
+            "seconds": 8,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 20,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 31,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      }
+    ],
+    "seed": 2024,
+    "roster": [
+      "tuyaara",
+      "sardaana"
+    ]
+  },
+  {
+    "id": "knocked-out",
+    "division": "men",
+    "size": 8,
+    "level": "normal",
+    "fighter": "ayaal",
+    "champion": false,
+    "replayUsed": true,
+    "score": 346,
+    "finishedAt": 1798000000000,
+    "matches": [
+      {
+        "id": "knocked-out:1",
+        "stage": 1,
+        "opponent": "ivan",
+        "won": true,
+        "wins": 2,
+        "losses": 0,
+        "score": 346,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 17,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 22,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      },
+      {
+        "id": "knocked-out:2",
+        "stage": 2,
+        "opponent": "aisen",
+        "won": false,
+        "wins": 0,
+        "losses": 2,
+        "score": 0,
+        "bouts": [
+          {
+            "winner": 1,
+            "reason": "fell",
+            "seconds": 5,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 1,
+            "reason": "fell",
+            "seconds": 5,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      },
+      {
+        "id": "knocked-out:3",
+        "stage": 2,
+        "opponent": "aisen",
+        "won": false,
+        "wins": 1,
+        "losses": 2,
+        "score": 0,
+        "bouts": [
+          {
+            "winner": 1,
+            "reason": "fell",
+            "seconds": 5,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 10,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 1,
+            "reason": "fell",
+            "seconds": 5,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      }
+    ],
+    "seed": 2024,
+    "roster": [
+      "ayaal",
+      "dyuluur",
+      "aisen",
+      "keskil",
+      "ivan",
+      "sandal"
+    ]
+  },
+  {
+    "id": "draws",
+    "division": "men",
+    "size": 2,
+    "level": "hard",
+    "fighter": "ayaal",
+    "champion": true,
+    "replayUsed": false,
+    "score": 1006,
+    "finishedAt": 1798000000000,
+    "matches": [
+      {
+        "id": "draws:1",
+        "stage": 3,
+        "opponent": "dyuluur",
+        "won": true,
+        "wins": 1,
+        "losses": 0,
+        "score": 406,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 7,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": null,
+            "reason": "time",
+            "seconds": 60,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          },
+          {
+            "winner": null,
+            "reason": "time",
+            "seconds": 60,
+            "warnings": [
+              0,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      }
+    ],
+    "seed": 2024,
+    "roster": [
+      "ayaal",
+      "dyuluur"
+    ]
+  },
+  {
+    "id": "forfeit",
+    "division": "men",
+    "size": 2,
+    "level": "easy",
+    "fighter": "ayaal",
+    "champion": false,
+    "replayUsed": true,
+    "score": 0,
+    "finishedAt": 1798000000000,
+    "matches": [
+      {
+        "id": "forfeit:1",
+        "stage": 3,
+        "opponent": "dyuluur",
+        "won": false,
+        "wins": 0,
+        "losses": 2,
+        "score": 0,
+        "bouts": [
+          {
+            "winner": 1,
+            "reason": "pulled",
+            "seconds": 0,
+            "warnings": [
+              0,
+              0
+            ]
+          },
+          {
+            "winner": 1,
+            "reason": "pulled",
+            "seconds": 0,
+            "warnings": [
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "forfeit:2",
+        "stage": 3,
+        "opponent": "dyuluur",
+        "won": false,
+        "wins": 0,
+        "losses": 2,
+        "score": 0,
+        "bouts": [
+          {
+            "winner": 1,
+            "reason": "pulled",
+            "seconds": 0,
+            "warnings": [
+              0,
+              0
+            ]
+          },
+          {
+            "winner": 1,
+            "reason": "pulled",
+            "seconds": 0,
+            "warnings": [
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    ],
+    "seed": 2024,
+    "roster": [
+      "ayaal",
+      "dyuluur"
+    ]
+  },
+  {
+    "id": "warnings",
+    "division": "men",
+    "size": 2,
+    "level": "normal",
+    "fighter": "ayaal",
+    "champion": true,
+    "replayUsed": false,
+    "score": 739,
+    "finishedAt": 1798000000000,
+    "matches": [
+      {
+        "id": "warnings:1",
+        "stage": 3,
+        "opponent": "dyuluur",
+        "won": true,
+        "wins": 2,
+        "losses": 0,
+        "score": 289,
+        "bouts": [
+          {
+            "winner": 0,
+            "reason": "warnings",
+            "seconds": 2,
+            "warnings": [
+              1,
+              2
+            ],
+            "rules": 1
+          },
+          {
+            "winner": 0,
+            "reason": "pulled",
+            "seconds": 16.2,
+            "warnings": [
+              1,
+              0
+            ],
+            "rules": 1
+          }
+        ]
+      }
+    ],
+    "seed": 2024,
+    "roster": [
+      "ayaal",
+      "dyuluur"
+    ]
+  }
+]

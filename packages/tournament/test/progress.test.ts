@@ -23,6 +23,17 @@ const memory = (): KeyValue & { data: Map<string, string> } => {
 }
 
 describe('ход турнира', () => {
+  it('законченный турнир помнит seed, состав и номер правил: без них его не пересчитать', () => {
+    const p = play(start(['ayaal', 'dyuluur']), { ...win, rules: 1 }, win)
+    expect(p.finished[0]).toMatchObject({ seed: 123, roster: ['ayaal', 'dyuluur'] })
+    const saved = parseProgress(JSON.stringify(p), newId).finished[0]
+    expect(saved).toEqual(p.finished[0])
+    expect(saved.matches[0].bouts.map((b) => b.rules)).toEqual([1, undefined])
+    // Записи прежних сборок: ничего из этого нет, а турнир есть.
+    const { seed: _, roster: __, ...old } = p.finished[0]
+    expect(parseProgress(JSON.stringify({ ...p, finished: [old] }), newId).finished).toEqual([old])
+  })
+
   it('нельзя начать за закрытого, недоступного или без соперников', () => {
     const p = newProgress('d')
     const o = { id: 'x', division: 'men', level: 'easy', fighter: 'ayaal', seed: 1, available: SIX, now: 0 } as const

@@ -13,9 +13,11 @@ import (
 const MaxTournaments = 2000
 
 type Bout struct {
-	Winner  *int    `json:"winner"` // null — ничья
-	Reason  string  `json:"reason"`
-	Seconds float64 `json:"seconds"`
+	Winner   *int    `json:"winner"` // null — ничья
+	Reason   string  `json:"reason"`
+	Seconds  float64 `json:"seconds"`
+	Warnings [2]int  `json:"warnings"`
+	Rules    int     `json:"rules,omitempty"` // номер правил боя; 0 — запись старше номеров
 }
 
 type Match struct {
@@ -40,6 +42,9 @@ type Tournament struct {
 	Score      int     `json:"score"`
 	FinishedAt int64   `json:"finishedAt"`
 	Matches    []Match `json:"matches"`
+	// По ним выводится сетка; у записей прежних сборок их нет.
+	Seed   *int64   `json:"seed,omitempty"`
+	Roster []string `json:"roster,omitempty"`
 }
 
 // Current — незаконченный турнир. Храним присланный JSON целиком, чтобы новые
@@ -163,9 +168,20 @@ func (s *Store) Sync(ctx context.Context, userID string, unlocked []string, cur 
 }
 
 func insertTournament(ctx context.Context, tx *sql.Tx, userID string, t Tournament) error {
+	var seed, roster any
+	if t.Seed != nil {
+		seed = *t.Seed
+	}
+	if t.Roster != nil {
+		raw, err := json.Marshal(t.Roster)
+		if err != nil {
+			return err
+		}
+		roster = string(raw)
+	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO tournaments (id, user_id, division, size, level, fighter, champion, replay_used, score, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		t.ID, userID, t.Division, t.Size, t.Level, t.Fighter, flag(t.Champion), flag(t.ReplayUsed), t.Score, t.FinishedAt); err != nil {
+		`INSERT INTO tournaments (id, user_id, division, size, level, fighter, champion, replay_used, score, finished_at, seed, roster) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.ID, userID, t.Division, t.Size, t.Level, t.Fighter, flag(t.Champion), flag(t.ReplayUsed), t.Score, t.FinishedAt, seed, roster); err != nil {
 		return err
 	}
 	for _, m := range t.Matches {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -166,6 +167,30 @@ func TestSyncMerge(t *testing.T) {
 		dup := cup("t9", 1, 1)
 		dup.Matches[0].ID = "t1-m1"
 		sync(t, s, b, nil, nil, dup)
+	})
+}
+
+// Пересчитать турнир когда-нибудь можно, только если сохранить всё, из чего он вышел.
+func TestTournamentOriginIsStored(t *testing.T) {
+	each(t, func(t *testing.T, _ string, s *Store) {
+		a := user(t, s, "a")
+		seed := int64(1<<32 - 1)
+		full := cup("t1", 100, 5)
+		full.Seed, full.Roster = &seed, []string{"ayaal", "aisen"}
+		full.Matches[0].Bouts[0].Warnings, full.Matches[0].Bouts[0].Rules = [2]int{1, 0}, 3
+		sync(t, s, a, nil, nil, full, cup("t2", 100, 6))
+
+		var gotSeed sql.NullInt64
+		var roster, bouts sql.NullString
+		if err := s.db.QueryRow(`SELECT t.seed, t.roster, m.bouts FROM tournaments t JOIN matches m ON m.tournament_id = t.id WHERE t.id = 't1'`).Scan(&gotSeed, &roster, &bouts); err != nil {
+			t.Fatal(err)
+		}
+		if gotSeed.Int64 != seed || roster.String != `["ayaal","aisen"]` || bouts.String != `[{"winner":0,"reason":"pulled","seconds":17,"warnings":[1,0],"rules":3}]` {
+			t.Fatal(gotSeed, roster, bouts)
+		}
+		if err := s.db.QueryRow(`SELECT seed, roster FROM tournaments WHERE id = 't2'`).Scan(&gotSeed, &roster); err != nil || gotSeed.Valid || roster.Valid {
+			t.Fatal(gotSeed, roster, err)
+		}
 	})
 }
 

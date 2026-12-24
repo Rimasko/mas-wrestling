@@ -1,4 +1,4 @@
-import { createBout, createMatch, hashBout } from 'bout'
+import { createBout, createMatch, hashBout, RULES } from 'bout'
 import type { BoutState, FighterId, Side } from 'bout'
 import { PROGRESS_KEY } from 'tournament'
 import { describe, expect, it } from 'vitest'
@@ -146,6 +146,15 @@ describe('прогресс и ход турнира', () => {
     expect(progress.current).toBeNull()
     expect(outcome!.finished!.champion).toBe(false)
     expect(progress.finished).toHaveLength(1)
+  })
+
+  it('каждая схватка, и сдача тоже, помнит номер правил', () => {
+    const career = new Career(memory())
+    career.start('ayaal', 'easy')
+    career.record(bout(0))
+    career.surrender()
+    const { bouts } = career.getSnapshot().progress.current!.matches[0]
+    expect(bouts.map((b) => b.rules)).toEqual([RULES, RULES, RULES])
   })
 
   it('«стереть прогресс» оставляет только стартовых бойцов', () => {
