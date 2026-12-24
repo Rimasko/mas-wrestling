@@ -29,6 +29,7 @@ func TestConfig(t *testing.T) {
 		"вход без секрета":       {"MAS_AUTH_YANDEX": "1", "MAS_YANDEX_CLIENT_ID": "x"},
 		"вход по открытому http": {"MAS_AUTH_GOOGLE": "1", "MAS_GOOGLE_CLIENT_ID": "x", "MAS_PUBLIC_URL": "http://mas.example"},
 		"кривой адрес":           {"MAS_PUBLIC_URL": "mas.example"},
+		"короткий ключ отчёта":   {"MAS_STATS_TOKEN": "123"},
 	} {
 		if _, err := load(env); err == nil {
 			t.Error("должно отклоняться:", name)

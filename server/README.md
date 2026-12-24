@@ -1,6 +1,6 @@
 # Сервер MAS
 
-Go-сервер: общая таблица, аккаунты и перенос прогресса, комнаты для игры по сети (только пересылка сообщений), эхо для замера задержки и раздача собранной игры. Планы — в `docs/plans/3-progress-leaderboard.md` и `docs/plans/4-online.md`.
+Go-сервер: общая таблица, аккаунты и перенос прогресса, счётчик событий, комнаты для игры по сети (только пересылка сообщений), эхо для замера задержки и раздача собранной игры. Планы — в `docs/plans/3-progress-leaderboard.md` и `docs/plans/4-online.md`.
 
 ## Запуск
 
@@ -30,6 +30,7 @@ go run ./cmd/echo-probe -url ws://127.0.0.1:8787/ws/echo -for 30s
 | `MAS_STATIC` | пусто | каталог сборки игры |
 | `MAS_TRUST_PROXY` | выкл | брать адрес клиента из `X-Forwarded-For` (нужно за Caddy/nginx, иначе лимиты общие на всех) |
 | `MAS_ECHO` | выкл | `GET /ws/echo` для опыта с задержкой |
+| `MAS_STATS_TOKEN` | пусто | ключ отчёта `GET /api/stats`, не короче 16 знаков; пусто — отчёта нет |
 | `MAS_AUTH_GOOGLE` | выкл | + `MAS_GOOGLE_CLIENT_ID` |
 | `MAS_AUTH_YANDEX` | выкл | + `MAS_YANDEX_CLIENT_ID`, `MAS_YANDEX_CLIENT_SECRET` |
 | `MAS_AUTH_TELEGRAM` | выкл | + `MAS_TELEGRAM_CLIENT_ID`, `MAS_TELEGRAM_CLIENT_SECRET` |
@@ -38,6 +39,15 @@ go run ./cmd/echo-probe -url ws://127.0.0.1:8787/ws/echo -for 30s
 Секреты передавай окружением, в репозиторий не клади.
 
 Redirect URI для кабинетов провайдеров: `<MAS_PUBLIC_URL>/api/auth/yandex/callback` и `…/telegram/callback`. Google входит кнопкой на странице, ему нужен только разрешённый адрес сайта.
+
+## Счётчик событий
+
+Браузер присылает события в `POST /api/events`, сервер хранит только суммы по дате первого визита и метке ссылки. Отчёт — текст с табуляцией; `days` — насколько старые когорты показывать (по умолчанию 60):
+
+```bash
+curl -H "Authorization: Bearer $MAS_STATS_TOKEN" <адрес>/api/stats
+curl -H "Authorization: Bearer $MAS_STATS_TOKEN" "<адрес>/api/stats?days=7"
+```
 
 ## База и копии
 

@@ -39,6 +39,7 @@ type Config struct {
 	Yandex     Provider
 	Telegram   Provider
 	DevAuth    bool
+	StatsToken string // ключ отчёта о событиях; пусто — отчёта нет
 }
 
 type Server struct {
@@ -72,6 +73,11 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/rooms", s.limited("rooms", 10, s.createRoom))
 	mux.HandleFunc("GET /api/rooms", s.limited("list", 60, s.listRooms))
+	// Свой лимит: за одним мобильным адресом много игроков.
+	mux.HandleFunc("POST "+eventsPath, s.limited("events", 300, s.count))
+	if s.cfg.StatsToken != "" {
+		mux.HandleFunc("GET /api/stats", s.limited("stats", 30, s.stats))
+	}
 	s.authRoutes(mux)
 	mux.HandleFunc("GET /ws/room", s.limited("ws", 60, s.hub.ServeHTTP))
 	if s.cfg.Echo {
@@ -113,7 +119,9 @@ func (s *Server) Wrap(next http.Handler) http.Handler {
 				fail(w, http.StatusForbidden, "origin")
 				return
 			}
-			if !s.allow("write", clientIP(r, s.cfg.TrustProxy), 60) {
+			// События не расходуют общий лимит, иначе счётчик мешал бы переносу прогресса.
+			counted := r.Method == http.MethodPost && r.URL.Path == eventsPath
+			if !counted && !s.allow("write", clientIP(r, s.cfg.TrustProxy), 60) {
 				fail(w, http.StatusTooManyRequests, "rate")
 				return
 			}

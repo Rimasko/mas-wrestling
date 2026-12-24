@@ -431,3 +431,90 @@ func TestTokenShapeHidesPlayer(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestEventsAndStats(t *testing.T) {
+	s := newSite(t, func(c *Config) { c.StatsToken = "secret-secret-secret" })
+	day := func(shift int) string { return time.Now().UTC().AddDate(0, 0, shift).Format(time.DateOnly) }
+	body := func(cohort, tag, events string) string {
+		return fmt.Sprintf(`{"cohort":%q,"tag":%q,"events":[%s]}`, cohort, tag, events)
+	}
+	s.want(204, "POST", "/api/events", body(day(0), "reel", `"open","loaded"`))
+	s.want(204, "POST", "/api/events", body(day(-60), "", `"return7"`))
+	for _, bad := range []string{
+		body(day(0), "", ``), body(day(0), "", `"win"`), body(day(0), "", `"open","open"`),
+		body(day(0), "Рилс", `"open"`), body(day(0), strings.Repeat("a", 33), `"open"`),
+		body(day(3), "", `"open"`), body(day(-90), "", `"open"`), body("вчера", "", `"open"`),
+	} {
+		s.want(400, "POST", "/api/events", bad)
+	}
+	s.want(403, "POST", "/api/events", body(day(0), "", `"open"`), "Origin", "https://evil.example")
+
+	s.want(401, "GET", "/api/stats", "")
+	s.want(401, "GET", "/api/stats", "", "Authorization", "Bearer wrong")
+	req, _ := http.NewRequest("GET", s.url+"/api/stats?days=1", nil)
+	req.Header.Set("Authorization", "Bearer secret-secret-secret")
+	res, err := s.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(res.Body)
+	want := "cohort\ttag\topen\tloaded\tbout1_start\tbout1_end\tmatch1_end\tbout2_start\treturn1\treturn7\n" +
+		day(0) + "\treel\t1\t1\t0\t0\t0\t0\t0\t0\n"
+	if res.StatusCode != 200 || string(raw) != want {
+		t.Fatalf("%d %q", res.StatusCode, raw)
+	}
+}
+
+// Обработчик — единственная проверка перед базой, поэтому края окна и пределы — отдельно.
+func TestEventsBoundsAndStatsDays(t *testing.T) {
+	s := newSite(t, func(c *Config) { c.StatsToken = "secret-secret-secret" })
+	day := func(shift int) string { return time.Now().UTC().AddDate(0, 0, shift).Format(time.DateOnly) }
+	body := func(cohort, tag string) string {
+		return fmt.Sprintf(`{"cohort":%q,"tag":%q,"events":["open"]}`, cohort, tag)
+	}
+	s.want(204, "POST", "/api/events", body(day(1), strings.Repeat("a", 32)))
+	s.want(204, "POST", "/api/events", body(day(-61), ""))
+	s.want(400, "POST", "/api/events", body(day(2), ""))
+	s.want(400, "POST", "/api/events", body(day(-62), ""))
+
+	auth := []string{"Authorization", "Bearer secret-secret-secret"}
+	_, _, res := s.do("GET", "/api/stats", "", auth...)
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
+		t.Fatal(res.StatusCode, res.Header)
+	}
+	// По умолчанию 60 дней: когорта из позавчерашнего окна приёма в 61 день уже не видна.
+	get := func(query string) string {
+		req, _ := http.NewRequest("GET", s.url+"/api/stats"+query, nil)
+		req.Header.Set(auth[0], auth[1])
+		res, err := s.client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		raw, _ := io.ReadAll(res.Body)
+		return string(raw)
+	}
+	if got := get(""); strings.Contains(got, day(-61)) || !strings.Contains(got, day(1)) {
+		t.Fatalf("%q", got)
+	}
+	if got := get("?days=61"); !strings.Contains(got, day(-61)+"\t-\t1\t0") {
+		t.Fatalf("%q", got)
+	}
+	for _, bad := range []string{"0", "-1", "неделя", "100000000"} {
+		s.want(400, "GET", "/api/stats?days="+url.QueryEscape(bad), "", auth...)
+	}
+}
+
+func TestStatsClosedWithoutToken(t *testing.T) {
+	newSite(t, nil).want(404, "GET", "/api/stats", "")
+}
+
+func TestEventsDoNotSpendWriteLimit(t *testing.T) {
+	s := newSite(t, nil)
+	body := fmt.Sprintf(`{"cohort":%q,"tag":"","events":["open"]}`, time.Now().UTC().Format(time.DateOnly))
+	for range 100 {
+		s.want(204, "POST", "/api/events", body)
+	}
+	s.want(401, "POST", "/api/sync", `{}`) // не 429
+}

@@ -53,6 +53,10 @@ func loadConfig(env func(string) string) (config, error) {
 		TrustProxy: on("MAS_TRUST_PROXY"),
 		Echo:       on("MAS_ECHO"),
 		DevAuth:    on("MAS_AUTH_DEV"),
+		StatsToken: env("MAS_STATS_TOKEN"),
+	}
+	if t := c.api.StatsToken; t != "" && len(t) < 16 {
+		return c, errors.New("MAS_STATS_TOKEN: нужно не меньше 16 знаков")
 	}
 	for _, o := range strings.Split(env("MAS_ALLOWED_ORIGINS"), ",") {
 		if o = strings.TrimSpace(o); o != "" {
