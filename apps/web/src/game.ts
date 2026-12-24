@@ -1,5 +1,7 @@
 import { createBout, createFighterAi, createMatch, FIGHTERS, recordBout, tickBout } from 'bout'
 import type { Ai, BoutEvent, BoutState, FighterId, Intent, Level, MatchState, Side, Stage } from 'bout'
+import { bestBout } from './challenge.ts'
+import type { BoutRecord } from './challenge.ts'
 import { InputState } from './input/input.ts'
 import { createLoop } from './loop.ts'
 import type { ArenaId } from './scene/arenas/types.ts'
@@ -25,6 +27,8 @@ export interface Fight {
   warnings?: [number, number]
   /** Seed схватки; без него идёт по порядку. */
   seed?: number
+  /** Одиночная схватка (вызов): «ещё раз» повторяет её же — с тем же `seed` и предупреждениями. */
+  single?: boolean
   /** Схватка началась: прозвучало «Чэ!» или кто-то его опередил. Может вызываться не раз. */
   onStart?: () => void
   /** Итог каждой схватки. */
@@ -75,6 +79,10 @@ export interface Snapshot {
   fighters: [FighterId, FighterId]
   /** Арена поединка или null — выбранная в меню. */
   arena: ArenaId | null
+  /** Самая быстрая выигранная схватка поединка; по сети всегда null. */
+  best: BoutRecord | null
+  stage: Stage | null
+  single: boolean
 }
 
 const RESULT_DELAY = 1.4
@@ -97,6 +105,10 @@ export class Game {
   private ai!: Ai
   private fighters = this.fight.fighters
   private afterEnd = 0
+  /** Условия идущей схватки: из них складывается запись о победе. */
+  private opening: Omit<BoutRecord, 'ms'> = { seed: 0, warnings: [0, 0] }
+  /** Выигранные схватки нынешнего поединка. */
+  private wins: BoutRecord[] = []
   /** Какая схватка и какой счёт уже показаны (только сеть). */
   private number = 0
   private score = ''
@@ -139,6 +151,7 @@ export class Game {
     this.drop()
     this.fight = fight
     this.fighters = fight.fighters
+    this.wins = []
     this.match = createMatch(fight.untilWinner)
     if (fight.score) {
       this.match.score = [...fight.score]
@@ -153,6 +166,7 @@ export class Game {
   watch(remote: Remote): void {
     this.drop()
     this.remote = remote
+    this.wins = []
     const [a, b] = remote.fighters
     this.fighters = remote.side === 0 ? [a, b] : [b, a]
     this.loop.catchUp = true
@@ -167,7 +181,14 @@ export class Game {
       this.remote.next?.()
       return
     }
-    if (this.match.over) this.match = createMatch(this.fight.untilWinner)
+    if (this.fight.single) {
+      this.play(this.fight)
+      return
+    }
+    if (this.match.over) {
+      this.match = createMatch(this.fight.untilWinner)
+      this.wins = []
+    }
     this.begin()
   }
 
@@ -200,6 +221,7 @@ export class Game {
   private begin(): void {
     const { fighters: [me, opp], level, stage } = this.fight
     this.seed = (this.seed + SEED_STEP) | 0
+    this.opening = { seed: this.seed, warnings: [...this.match.warnings] }
     this.bout = createBout(this.seed, this.match.warnings, [FIGHTERS[me].stats, FIGHTERS[opp].stats])
     this.ai = createFighterAi(1, opp, level, this.seed + 1, stage)
     this.input.releaseAll()
@@ -236,6 +258,7 @@ export class Game {
       if (e.type === 'go' || e.type === 'falseStart') this.fight.onStart?.()
       if (e.type === 'end') {
         recordBout(this.match, this.bout)
+        if (this.bout.winner === 0) this.wins.push({ ...this.opening, ms: Math.round(this.bout.t * 1000) })
         const { onBout, onMatch } = this.fight
         const match = { ...this.match }
         this.publish()
@@ -282,6 +305,9 @@ export class Game {
       bout: this.bout,
       fighters: this.fighters,
       arena: this.screen === 'menu' ? null : (remote ? remote.arena : this.fight.arena) ?? null,
+      best: remote ? null : bestBout(this.wins),
+      stage: remote ? null : this.fight.stage ?? null,
+      single: !remote && !!this.fight.single,
     }
     for (const fn of this.listeners) fn()
   }

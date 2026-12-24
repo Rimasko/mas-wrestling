@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createBout, createMatch, FIGHTERS, hashBout, recordBout, tickBout } from 'bout'
-import type { BoutEvent, BoutState, Intent, MatchState, Side } from 'bout'
+import type { BoutEvent, BoutState, FighterId, Intent, MatchState, Side } from 'bout'
 import { Game } from '../src/game.ts'
 import type { Remote } from '../src/game.ts'
 import { mirrorBout, mirrorEvent, mirrorMatch } from '../src/scene/mirror.ts'
@@ -71,6 +71,78 @@ describe('свободный бой и турнир', () => {
     snap(game).bout.fighters[1].grip = 0
     run(game, () => snap(game).screen === 'result')
     expect(snap(game).match).toMatchObject({ over: false, round: 3 })
+  })
+})
+
+describe('одиночная схватка', () => {
+  const fight = { fighters: ['keskil', 'ivan'] as [FighterId, FighterId], level: 'normal' as const, seed: 77, warnings: [1, 0] as [number, number], single: true }
+
+  it('«ещё раз» повторяет ту же схватку', () => {
+    const game = new Game()
+    game.play(fight)
+    const first = hashBout(snap(game).bout)
+    win(game, 1)
+    game.nextBout()
+    expect(hashBout(snap(game).bout)).toBe(first)
+    expect(snap(game)).toMatchObject({ single: true, match: { score: [0, 0] } })
+  })
+
+  it('запись победы повторяет условия схватки', () => {
+    const game = new Game()
+    game.play(fight)
+    win(game, 0)
+    const { best, bout } = snap(game)
+    expect(best).toEqual({ seed: 77, warnings: [1, 0], ms: Math.round(bout.t * 1000) })
+  })
+})
+
+describe('лучшая победа поединка', () => {
+  const fight = { fighters: ['keskil', 'ivan'] as [FighterId, FighterId], level: 'easy' as const }
+  /** Выигрывает схватку не раньше `t` секунд после «Чэ!». */
+  const winAt = (game: Game, t: number) => {
+    run(game, () => snap(game).bout.phase === 'live' && snap(game).bout.t >= t)
+    win(game, 0)
+    return Math.round(snap(game).bout.t * 1000)
+  }
+
+  it('из двух побед остаётся быстрая, а новый круг после конца поединка начинает с пустого', () => {
+    const game = new Game()
+    game.play({ ...fight, seed: 5 })
+    const fast = winAt(game, 0)
+    game.nextBout()
+    expect(winAt(game, 1)).toBeGreaterThan(fast)
+    expect(snap(game).best).toMatchObject({ seed: 5, ms: fast })
+    expect(snap(game).match.over).toBe(true)
+    game.nextBout()
+    expect(snap(game).best).toBeNull()
+  })
+
+  it('новый поединок забывает прежние победы', () => {
+    const game = new Game()
+    game.play(fight)
+    win(game, 0)
+    expect(snap(game).best).not.toBeNull()
+    game.play(fight)
+    expect(snap(game).best).toBeNull()
+  })
+
+  it('по сети её нет, и прежняя не переносится', () => {
+    const game = new Game()
+    game.play(fight)
+    win(game, 0)
+    const { remote, sim } = fakeRemote(0)
+    game.watch(remote)
+    expect(snap(game)).toMatchObject({ best: null, stage: null, single: false })
+    run(game, () => snap(game).bout.phase === 'live')
+    sim().fighters[1].grip = 0
+    run(game, () => snap(game).screen === 'result')
+    expect(snap(game).best).toBeNull()
+  })
+
+  it('снимок говорит о стадии турнира', () => {
+    const game = new Game()
+    game.play({ ...fight, stage: 'final' })
+    expect(snap(game)).toMatchObject({ stage: 'final', single: false })
   })
 })
 
