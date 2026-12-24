@@ -57,21 +57,23 @@ describe('карточка победы', () => {
 })
 
 describe('кнопка «Поделиться»', () => {
-  const html = (onShare?: () => void) => renderToStaticMarkup(createElement(Result, {
-    match: createMatch(), bout: createBout(1), fighters: ['ayaal', 'dyuluur'], onShare,
-  }))
-  it('есть только с обработчиком: пока картинка не готова, кнопки нет', () => {
-    expect(html()).not.toContain('Поделиться')
-    expect(html(() => {})).toContain('Поделиться')
+  const common = { match: createMatch(), bout: createBout(1), fighters: ['ayaal', 'dyuluur'] as ['ayaal', 'dyuluur'] }
+  const challenge = parseChallenge('#vs=1.ayaal.dyuluur.easy.-.gym.5.00.60000.0000000000000000.')!
+  const screens = (onShare?: (() => void) | null) => [
+    renderToStaticMarkup(createElement(Result, { ...common, onShare, onNext: () => {}, onMenu: () => {} })),
+    renderToStaticMarkup(createElement(ChallengeResult, { ...common, challenge, onShare, onAgain: () => {}, onMenu: () => {} })),
+  ]
+
+  it('где кнопки не будет, нет и места под неё', () => {
+    for (const markup of screens()) expect(markup).not.toContain('Поделиться')
   })
-  it('стоит последней: появляется позже и не должна сдвигать «Меню»', () => {
-    const common = { match: createMatch(), bout: createBout(1), fighters: ['ayaal', 'dyuluur'] as ['ayaal', 'dyuluur'], onShare: () => {} }
-    const challenge = parseChallenge('#vs=1.ayaal.dyuluur.easy.-.gym.5.00.60000.0000000000000000.')!
-    for (const markup of [
-      renderToStaticMarkup(createElement(Result, { ...common, onNext: () => {}, onMenu: () => {} })),
-      renderToStaticMarkup(createElement(ChallengeResult, { ...common, challenge, onAgain: () => {}, onMenu: () => {} })),
-    ]) {
-      expect(markup.indexOf('Поделиться')).toBeGreaterThan(markup.indexOf('Меню'))
+  it('пока картинка рисуется, кнопка невидима, но место держит: «Меню» не сдвинется', () => {
+    for (const markup of screens(null)) expect(markup).toMatch(/<button[^>]*visibility:hidden[^>]*>Поделиться</)
+  })
+  it('с картинкой кнопка видна', () => {
+    for (const markup of screens(() => {})) {
+      expect(markup).toContain('Поделиться')
+      expect(markup).not.toContain('visibility:hidden')
     }
   })
 })

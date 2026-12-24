@@ -4,6 +4,7 @@ import { verdict, verdictTitle } from '../../challenge.ts'
 import type { Challenge } from '../../challenge.ts'
 import { resultText } from '../text.ts'
 import { tap } from '../tap.ts'
+import { ShareButton } from './Result.tsx'
 
 /** Итог вызова: одна схватка, поэтому вместо счёта — сравнение времени. */
 export function ChallengeResult({ challenge, match, bout, fighters, onAgain, onMenu, onShare }: {
@@ -13,8 +14,8 @@ export function ChallengeResult({ challenge, match, bout, fighters, onAgain, onM
   fighters: readonly [FighterId, FighterId]
   onAgain: () => void
   onMenu: () => void
-  /** Есть, когда вызов обогнан и картинка уже нарисована. */
-  onShare?: () => void
+  /** `null` — вызов обогнан, но картинка ещё рисуется; без пропа кнопки не будет вовсе. */
+  onShare?: (() => void) | null
 }) {
   const ms = Math.round(bout.t * 1000)
   const v = verdict(challenge, bout.winner, ms, __MAS_VERSION__)
@@ -34,8 +35,7 @@ export function ChallengeResult({ challenge, match, bout, fighters, onAgain, onM
       <div className="row">
         <button className="btn primary" autoFocus {...tap(onAgain)}>Ещё раз</button>
         <button className="btn" {...tap(onMenu)}>Меню</button>
-        {/* Не `tap()`: право на `navigator.share` даёт только обычное нажатие. Последней: появляется позже и не должна сдвигать «Меню». */}
-        {onShare && <button className="btn" onClick={onShare}>Поделиться</button>}
+        <ShareButton onShare={onShare} />
       </div>
     </div>
   )

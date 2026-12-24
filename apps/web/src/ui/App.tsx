@@ -411,7 +411,7 @@ export function App({ game, career, account, resumed }: {
     }, outran)!
     void drawCard(card).then(
       (blob) => { if (live) setCard({ file: new File([blob], 'mas.png', { type: 'image/png' }), url }) },
-      () => {}, // Не нарисовалась — кнопки просто нет.
+      () => {}, // Не нарисовалась — место под кнопку так и останется пустым.
     )
     return () => {
       live = false
@@ -424,7 +424,8 @@ export function App({ game, career, account, resumed }: {
   const [sharer] = useState(() => createSharer<NonNullable<typeof card>>(
     () => shownCard.current, () => counter.shared(), () => setShareSheet(true),
   ))
-  const share = card ? () => sharer(card) : undefined
+  // `null` держит под кнопку место, пока картинка рисуется.
+  const share = !won ? undefined : card ? () => sharer(card) : null
 
   const backFromIntro = () => {
     setIntro(null)
