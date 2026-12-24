@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createMatch, FIGHTER_IDS, FIGHTERS, RULES } from 'bout'
 import type { FighterId, Level } from 'bout'
-import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES, playable } from 'tournament'
+import { CHAMPION, playable } from 'tournament'
 import type { Account } from '../account.ts'
 import type { Career } from '../career.ts'
 import { challengeLabel, parseChallenge, verdict } from '../challenge.ts'
@@ -24,7 +24,6 @@ import { AccountBox } from './screens/AccountBox.tsx'
 import { Award } from './screens/Award.tsx'
 import { Board } from './screens/Board.tsx'
 import type { BoardTab } from './screens/Board.tsx'
-import { Bracket } from './screens/Bracket.tsx'
 import { ChallengeResult } from './screens/ChallengeResult.tsx'
 import { Confirm } from './screens/Confirm.tsx'
 import type { Question } from './screens/Confirm.tsx'
@@ -39,9 +38,10 @@ import { Select } from './screens/Select.tsx'
 import { Settings } from './screens/Settings.tsx'
 import { ShareSheet } from './screens/ShareSheet.tsx'
 import { Splash } from './screens/Splash.tsx'
+import { TournamentBracket, TournamentResult } from './screens/TournamentFlow.tsx'
 import { TournamentSelect } from './screens/TournamentSelect.tsx'
 import { Versus } from './screens/Versus.tsx'
-import { cupTitle, points, STAGE_NAMES } from './text.ts'
+import { cupTitle, INTERRUPTED, STAGE_NAMES } from './text.ts'
 import { useInterrupts } from './useInterrupts.ts'
 import { clearHash, useRoom } from './useRoom.ts'
 import { useShare } from './useShare.ts'
@@ -59,8 +59,6 @@ interface Intro {
   subtitle: string
 }
 
-const INTERRUPTED = 'Схватка прервана и не состоялась: начнётся заново.'
-
 export function App({ game, career, account, resumed }: {
   game: Game
   career: Career
@@ -77,7 +75,8 @@ export function App({ game, career, account, resumed }: {
   const [arena, setArena] = useState(savedArena)
   const [level, setLevel] = useState(savedLevel)
   const [savedChoice, setPair] = useState(savedPair)
-  const { progress, outcome, interrupted } = useSyncExternalStore(career.subscribe, career.getSnapshot)
+  const careerState = useSyncExternalStore(career.subscribe, career.getSnapshot)
+  const { progress, outcome, interrupted } = careerState
   const { current, unlocked: beaten } = progress
   const unlocked = playable(progress)
   // Сохранённый выбор мог стать недоступен после «Стереть прогресс».
@@ -282,56 +281,11 @@ export function App({ game, career, account, resumed }: {
     setPage('login')
   }
 
-  const bracketScreen = () => {
-    if (current) {
-      const wins = current.matches.filter((m) => m.won).length
-      const { stage, opponent, match: score } = nextBout(current)
-      const last = current.matches.at(-1)
-      const where = `${current.roster.length === 2 ? '' : `${STAGE_NAMES[STAGES[stage]]} · `}${ARENAS.find(([a]) => a === STAGE_ARENA[stage])![1]}`
-      const notes = [`${where}. Соперник: ${FIGHTERS[opponent].name}.`]
-      if (score.round > 0) notes.push(`Счёт поединка ${score.score[0]} : ${score.score[1]}.`)
-      else if (last && !last.won) notes.push('Переиграй поединок. Бонус за кубок теперь вдвое меньше.')
-      if (interrupted) notes.push(INTERRUPTED)
-      return (
-        <Bracket
-          rounds={bracket(current, wins)} division={current.division} level={current.level} fighter={current.fighter}
-          champion={CHAMPION[current.division]} notes={notes}
-          onFight={onStage} onBoard={toBoard} onBack={() => setPage('menu')}
-        />
-      )
-    }
-    if (!outcome?.finished) return null
-    const done = outcome.finished
-    return (
-      <Bracket
-        rounds={outcome.bracket} division={done.division} level={done.level} fighter={done.fighter}
-        champion={CHAMPION[done.division]}
-        notes={[done.champion ? `Кубок твой. Очки за турнир: ${done.score}.` : `Турнир окончен. Очки за турнир: ${done.score}.`]}
-        onBoard={toBoard} onBack={() => setPage('menu')}
-      />
-    )
-  }
-
-  const tournamentResult = () => {
-    const next = () => {
-      if (!match.over) {
-        const fight = career.fight()
-        if (fight) game.play(fight)
-      } else leave(finished?.champion ? 'award' : 'bracket')
-    }
-    const played = match.over ? outcome?.match : null
-    const notes: string[] = []
-    if (played?.won) notes.push(`За поединок: ${points(played.score)}.`)
-    for (const id of played ? outcome!.unlocked : []) notes.push(beatenNote(id))
-    if (played && finished) notes.push(`Очки за турнир: ${finished.score}.`)
-    else if (played && !played.won) notes.push('Есть одна переигровка. Бонус за кубок будет вдвое меньше.')
-    return (
-      <Result
-        match={match} bout={bout} fighters={fighters} notes={notes}
-        nextLabel={!match.over ? 'Дальше' : finished?.champion ? 'Награждение' : 'К сетке'}
-        onNext={next} onMenu={match.over && finished?.champion ? undefined : () => leave('menu')} onShare={share}
-      />
-    )
+  /** После схватки турнира: следующая, а поединок кончился — награждение или сетка. */
+  const afterBout = () => {
+    if (match.over) return leave(finished?.champion ? 'award' : 'bracket')
+    const fight = career.fight()
+    if (fight) game.play(fight)
   }
 
   const askLeave = () => setQuestion({
@@ -437,7 +391,9 @@ export function App({ game, career, account, resumed }: {
           onStart={newTournament} onBack={() => setPage('menu')}
         />
       )}
-      {inMenu && !intro && page === 'bracket' && bracketScreen()}
+      {inMenu && !intro && page === 'bracket' && (
+        <TournamentBracket career={careerState} onFight={onStage} onBoard={toBoard} onBack={() => setPage('menu')} />
+      )}
       {awarded && (
         <Award
           fighter={awarded.fighter} score={awarded.score} beaten={outcome!.unlocked} note={beatenNote}
@@ -465,7 +421,12 @@ export function App({ game, career, account, resumed }: {
         <Versus key={intro.subtitle + JSON.stringify(intro.fight)} pair={intro.fight.fighters} subtitle={intro.subtitle} held={held} onDone={() => launch(intro.fight)} />
       )}
 
-      {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? tournamentResult() : mode === 'challenge' && challenge ? (
+      {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? (
+        <TournamentResult
+          snapshot={snapshot} outcome={outcome} beatenNote={beatenNote}
+          onNext={afterBout} onMenu={() => leave('menu')} onShare={share}
+        />
+      ) : mode === 'challenge' && challenge ? (
         <ChallengeResult
           challenge={challenge} match={match} bout={bout} fighters={fighters} onShare={share}
           onAgain={() => game.nextBout()} onMenu={() => leave('menu')}

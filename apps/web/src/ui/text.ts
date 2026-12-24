@@ -4,6 +4,8 @@ import type { BracketSize } from 'tournament'
 
 export const STAGE_NAMES: Record<Stage, string> = { quarterfinal: 'Четвертьфинал', semifinal: 'Полуфинал', final: 'Финал' }
 
+export const INTERRUPTED = 'Схватка прервана и не состоялась: начнётся заново.'
+
 /** Название турнира: пока соперник один, это не кубок на много кругов, а вызов. */
 export function cupTitle(size: BracketSize, isChampion: boolean, division: Division): string {
   if (size > 2) return `Кубок · ${division === 'women' ? 'женщины' : 'мужчины'}`
