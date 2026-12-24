@@ -5,9 +5,9 @@ const enter = (page: Page) => page.getByRole('button', { name: 'Нажми, чт
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const progress = (page: Page) => page.evaluate("localStorage.getItem('mas.progress.v1')")
 /** Игра подгружается отдельным куском уже после события load. */
-const version = async (page: Page) => {
+const rules = async (page: Page) => {
   await page.waitForFunction('window.__mas')
-  return page.evaluate('window.__mas.version')
+  return page.evaluate('window.__mas.rules')
 }
 /** Доводит схватку по вызову до победы: у соперника не остаётся хвата. */
 const win = async (page: Page) => {
@@ -42,11 +42,11 @@ test.beforeEach(async ({ page }) => {
 
 test('вызов по ссылке: сразу бой, потом сравнение, турнир цел', async ({ page }) => {
   await page.goto('/')
-  const v = await version(page)
+  const v = await rules(page)
   const before = await progress(page)
   await page.goto(`/?from=challenge#vs=1.keskil.ivan.easy.-.gym.5.00.60000.${v}.Нина`)
   await page.reload()
-  await version(page)
+  await rules(page)
   await watchVersus(page)
   await enter(page)
   await versus(page).toContain('Вызов от Нина: быстрее 60,0 с')
@@ -67,7 +67,7 @@ test('вставленная ссылка старой версии при не�
   const before = await progress(page)
   await watchVersus(page)
   // Боец победителя у друга ещё не открыт, а имени в ссылке нет.
-  await page.evaluate("location.hash = '#vs=1.keskil.ivan.easy.-.gym.5.00.60000.0000000000000000.'")
+  await page.evaluate("location.hash = '#vs=1.keskil.ivan.easy.-.gym.5.00.60000.9999.'")
   await versus(page).toContain('Вызов: правила обновились, время не сравнить')
   await win(page)
   await expect(page.getByRole('heading', { name: 'Правила обновились, время не сравнить' })).toBeVisible({ timeout: 20_000 })
@@ -85,7 +85,7 @@ test('по ссылке заставка скачивает модели бой�
   const models: string[] = []
   // Только сами файлы: в режиме разработки Vite ещё просит модуль `….glb?import` каждого бойца.
   page.on('request', (r) => { const m = /(\w+)\.glb$/.exec(r.url()); if (m) models.push(m[1]!) })
-  await page.goto(`/?from=challenge${link('keskil', 'ivan', '0000000000000000')}`)
+  await page.goto(`/?from=challenge${link('keskil', 'ivan', 9999)}`)
   await expect(page.getByRole('button', { name: 'Нажми, чтобы начать' })).toBeVisible({ timeout: 60_000 })
   expect(models).toEqual(expect.arrayContaining(['ivan', 'keskil']))
 })
@@ -93,7 +93,7 @@ test('по ссылке заставка скачивает модели бой�
 test('новая ссылка во время «против» начинает уже новый бой', async ({ page }) => {
   await page.goto('/')
   await enter(page)
-  const v = await version(page)
+  const v = await rules(page)
   await watchVersus(page, link('aisen', 'sandal', v, 6))
   await page.evaluate(`location.hash = '${link('keskil', 'ivan', v)}'`)
   await expect(page.locator('.hud')).toBeVisible({ timeout: 20_000 })
@@ -103,7 +103,7 @@ test('новая ссылка во время «против» начинает 
 test('«Меню» после итога не стирает ссылку, вставленную тем временем', async ({ page }) => {
   await page.goto('/')
   await enter(page)
-  const v = await version(page)
+  const v = await rules(page)
   await page.evaluate(`location.hash = '${link('keskil', 'ivan', v)}'`)
   await win(page)
   await expect(button(page, 'Меню')).toBeVisible({ timeout: 20_000 })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { createMatch, FIGHTER_IDS, FIGHTERS } from 'bout'
+import { createMatch, FIGHTER_IDS, FIGHTERS, RULES } from 'bout'
 import type { FighterId, Level } from 'bout'
 import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES, playable } from 'tournament'
 import type { Account } from '../account.ts'
@@ -188,7 +188,7 @@ export function App({ game, career, account, resumed }: {
       kind: 'challenge', fighters: [c.me, c.opp], level: c.level, stage: c.stage ?? undefined, arena: c.arena,
       seed: c.seed, match: { ...createMatch(), warnings: c.warnings },
     }
-    setIntro({ step: helpSeen() ? 'versus' : 'help', fight, subtitle: challengeLabel(c, __MAS_VERSION__) })
+    setIntro({ step: helpSeen() ? 'versus' : 'help', fight, subtitle: challengeLabel(c, RULES) })
   }
   useEffect(() => { if (challenge) counter.challengeOpened() }, [challenge])
 
@@ -398,7 +398,7 @@ export function App({ game, career, account, resumed }: {
   const [card, setCard] = useState<{ file: File; url: string } | null>(null)
   const [shareSheet, setShareSheet] = useState(false)
   const answer = screen === 'result' && mode === 'challenge' && challenge
-    ? verdict(challenge, bout.winner, Math.round(bout.t * 1000), __MAS_VERSION__) : null
+    ? verdict(challenge, bout.winner, Math.round(bout.t * 1000), RULES) : null
   /** Обогнали вызов — можно бросить свой. */
   const outran = answer === 'faster' || answer === 'incomparable'
   const won = screen === 'result' && (outran || (match.over && match.winner === 0))

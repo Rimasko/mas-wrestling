@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bestBout, challengeHash, challengeLabel, cleanName, parseChallenge, seconds, shareUrl, verdict, verdictTitle } from '../src/challenge.ts'
 import type { Challenge } from '../src/challenge.ts'
 
-const C: Challenge = { me: 'keskil', opp: 'ivan', level: 'normal', stage: null, arena: 'ysyakh', seed: -5, warnings: [1, 0], ms: 14230, version: '0123456789abcdef', name: 'Айта.л' }
+const C: Challenge = { me: 'keskil', opp: 'ivan', level: 'normal', stage: null, arena: 'ysyakh', seed: -5, warnings: [1, 0], ms: 14230, rules: 1, name: 'Айта.л' }
 
 describe('ссылка-вызов', () => {
   it('ссылка разбирается обратно', () => {
@@ -13,9 +13,15 @@ describe('ссылка-вызов', () => {
     const bad = (from: string, to: string) => challengeHash(C).replace(from, to)
     for (const hash of ['', '#room=abcdefghabcdefgh.men', '#vs=', '#vs=2.x', bad('keskil', 'никто'), bad('ivan', 'keskil'),
       bad('ivan', 'tuyaara'), bad('normal', 'god'), bad('ysyakh', 'луна'), bad('14230', '0'), bad('14230', '1e9'), bad('.10.', '.19.'), bad('.10.', '.20.'), bad('%D0', '%ZZ'),
-      bad('keskil', 'toString'), bad('normal', 'toString'), bad('.-.', '.toString.'), bad('.-5.', '.2147483648.'), bad('14230', '600001'), bad('abcdef.', 'abcdeg.')]) {
+      bad('keskil', 'toString'), bad('normal', 'toString'), bad('.-.', '.toString.'), bad('.-5.', '.2147483648.'), bad('14230', '600001')]) {
       expect(parseChallenge(hash), hash).toBeNull()
     }
+  })
+  it('номер правил — целое от 1 до 9999, остальное не вызов', () => {
+    const at = (rules: string) => parseChallenge(`#vs=1.keskil.ivan.easy.-.gym.5.00.60000.${rules}.Нина`)
+    expect(at('1')!.rules).toBe(1)
+    expect(at('9999')!.rules).toBe(9999)
+    for (const bad of ['0', '01', '-1', '1e3', '10000', '', '0123456789abcdef']) expect(at(bad), bad).toBeNull()
   })
   it('имя чистится и режется', () => {
     expect(cleanName('  a\u0007\u202eb  ')).toBe('ab')
@@ -36,7 +42,7 @@ describe('ссылка-вызов', () => {
     const hash = challengeHash({ ...C, name: '' })
     expect(hash.endsWith('.')).toBe(true)
     expect(parseChallenge(hash.slice(0, -1))).toEqual({ ...C, name: '' })
-    expect(parseChallenge(hash.slice(0, -2))).toBeNull() // обрезанный отпечаток не проходит
+    expect(parseChallenge(hash.slice(0, -2))).toBeNull() // без номера правил — не вызов
   })
   it('ссылка с именем не кончается знаком препинания', () => {
     for (const name of ['Айта.', 'Айта)', "a!'(*", 'Айта_', 'Айта~', 'Айта-', '_a_~-']) {
@@ -55,8 +61,8 @@ describe('ссылка-вызов', () => {
     expect(bestBout([])).toBeNull()
   })
   it('итог вызова', () => {
-    const v = C.version
-    expect([verdict(C, 0, 12000, v), verdict(C, 0, 14249, v), verdict(C, 0, 16000, v), verdict(C, 1, 5000, v), verdict(C, null, 60000, v), verdict(C, 0, 1000, 'f'.repeat(16))])
+    const v = C.rules
+    expect([verdict(C, 0, 12000, v), verdict(C, 0, 14249, v), verdict(C, 0, 16000, v), verdict(C, 1, 5000, v), verdict(C, null, 60000, v), verdict(C, 0, 1000, v + 1)])
       .toEqual(['faster', 'same', 'slower', 'lost', 'draw', 'incomparable'])
     expect(seconds(14230)).toBe('14,2')
   })
@@ -65,13 +71,13 @@ describe('ссылка-вызов', () => {
 describe('подписи вызова', () => {
   const c: Challenge = {
     me: 'keskil', opp: 'ivan', level: 'easy', stage: null, arena: 'gym',
-    seed: 5, warnings: [0, 0], ms: 14200, version: '0123456789abcdef', name: 'Нина',
+    seed: 5, warnings: [0, 0], ms: 14200, rules: 1, name: 'Нина',
   }
 
-  it('на «против»: с именем, без имени и при другой версии правил', () => {
-    expect(challengeLabel(c, c.version)).toBe('Вызов от Нина: быстрее 14,2 с')
-    expect(challengeLabel({ ...c, name: '' }, c.version)).toBe('Вызов: быстрее 14,2 с')
-    expect(challengeLabel(c, 'f'.repeat(16))).toBe('Вызов от Нина: правила обновились, время не сравнить')
+  it('на «против»: с именем, без имени и при других правилах', () => {
+    expect(challengeLabel(c, c.rules)).toBe('Вызов от Нина: быстрее 14,2 с')
+    expect(challengeLabel({ ...c, name: '' }, c.rules)).toBe('Вызов: быстрее 14,2 с')
+    expect(challengeLabel(c, c.rules + 1)).toBe('Вызов от Нина: правила обновились, время не сравнить')
   })
   it('заголовок итога', () => {
     expect([

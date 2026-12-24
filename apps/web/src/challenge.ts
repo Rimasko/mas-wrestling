@@ -9,8 +9,8 @@ export interface BoutRecord { seed: number; warnings: [number, number]; ms: numb
 
 export interface Challenge extends BoutRecord {
   me: FighterId; opp: FighterId; level: Level; stage: Stage | null; arena: ArenaId
-  /** Отпечаток правил боя: при другом время несравнимо. */
-  version: string
+  /** Номер правил боя (`RULES`): при другом время несравнимо. */
+  rules: number
   name: string
 }
 
@@ -38,15 +38,15 @@ const encodeName = (name: string) =>
 
 export function challengeHash(c: Challenge): string {
   // Имя последним. Чистим и здесь: на половине суррогатной пары encodeURIComponent бросает.
-  return PREFIX + [FORMAT, c.me, c.opp, c.level, c.stage ?? '-', c.arena, c.seed, c.warnings.join(''), c.ms, c.version,
+  return PREFIX + [FORMAT, c.me, c.opp, c.level, c.stage ?? '-', c.arena, c.seed, c.warnings.join(''), c.ms, c.rules,
     encodeName(cleanName(c.name))].join('.')
 }
 
 /** Всё, что не похоже на вызов, — `null`: игра откроется как обычно. Не бросает. */
 export function parseChallenge(hash: string): Challenge | null {
   if (!hash.startsWith(PREFIX)) return null
-  const [format, me, opp, level, stage, arena, seed, warnings, ms, version, ...rest] = hash.slice(PREFIX.length).split('.')
-  // Части с именем может не быть: пустое имя оставляет в конце точку, а её отрезают. Обрезку выдаст отпечаток.
+  const [format, me, opp, level, stage, arena, seed, warnings, ms, rules, ...rest] = hash.slice(PREFIX.length).split('.')
+  // Части с именем может не быть: пустое имя оставляет в конце точку, а её отрезают.
   if (format !== FORMAT) return null
   if (!keyOf(FIGHTERS, me!) || !keyOf(FIGHTERS, opp!) || me === opp || FIGHTERS[me].division !== FIGHTERS[opp].division) return null
   if (!keyOf(LEVELS, level!) || (stage !== '-' && !keyOf(STAGE_MULT, stage!))) return null
@@ -54,13 +54,13 @@ export function parseChallenge(hash: string): Challenge | null {
   if (!place) return null
   if (!/^(0|-?[1-9]\d{0,9})$/.test(seed!) || (Number(seed) | 0) !== Number(seed)) return null
   if (!/^[01]{2}$/.test(warnings!) || !/^[1-9]\d{0,5}$/.test(ms!) || Number(ms) > MS_MAX) return null
-  if (!/^[0-9a-f]{16}$/.test(version!)) return null
+  if (!/^[1-9]\d{0,3}$/.test(rules!)) return null
   let name: string
   try { name = decodeURIComponent(rest.join('.')) } catch { return null }
   return {
     me, opp, level, stage: stage === '-' ? null : stage as Stage, arena: place,
     seed: Number(seed), warnings: [Number(warnings![0]), Number(warnings![1])], ms: Number(ms),
-    version: version!, name: cleanName(name),
+    rules: Number(rules), name: cleanName(name),
   }
 }
 
@@ -80,10 +80,10 @@ export function seconds(ms: number): string {
 }
 
 /** Сравниваем то, что видно на экране, — десятые доли секунды. */
-export function verdict(c: Challenge, winner: Side | null, ms: number, version: string): Verdict {
+export function verdict(c: Challenge, winner: Side | null, ms: number, rules: number): Verdict {
   if (winner === null) return 'draw'
   if (winner !== 0) return 'lost'
-  if (version !== c.version) return 'incomparable'
+  if (rules !== c.rules) return 'incomparable'
   const diff = tenths(ms) - tenths(c.ms)
   return diff < 0 ? 'faster' : diff > 0 ? 'slower' : 'same'
 }
@@ -91,9 +91,9 @@ export function verdict(c: Challenge, winner: Side | null, ms: number, version: 
 const OUTDATED = 'правила обновились, время не сравнить'
 
 /** Подпись на «против». */
-export function challengeLabel(c: Challenge, version: string): string {
+export function challengeLabel(c: Challenge, rules: number): string {
   const from = c.name ? `Вызов от ${c.name}` : 'Вызов'
-  return c.version === version ? `${from}: быстрее ${seconds(c.ms)} с` : `${from}: ${OUTDATED}`
+  return c.rules === rules ? `${from}: быстрее ${seconds(c.ms)} с` : `${from}: ${OUTDATED}`
 }
 
 /** Заголовок итога схватки по вызову. */

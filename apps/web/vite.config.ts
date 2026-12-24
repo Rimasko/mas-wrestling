@@ -5,7 +5,10 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 import { defineConfig } from 'vitest/config'
 import type { ProxyOptions } from 'vite'
 
-/** Отпечаток правил боя и протокола: сборки с разными числами развели бы бой, и в комнату они не сойдутся. */
+/**
+ * Отпечаток исходников боя и протокола: сборки с разными числами развели бы бой, и в комнату они не сойдутся.
+ * Меняется и от комментария; номер, который живёт дольше сборки, — `RULES` в packages/bout.
+ */
 function version(): string {
   const hash = createHash('sha256')
   for (const dir of ['../../packages/bout/src/', '../../packages/net/src/']) {

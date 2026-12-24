@@ -1,4 +1,4 @@
-import { FIGHTERS } from 'bout'
+import { FIGHTERS, RULES } from 'bout'
 import type { FighterId } from 'bout'
 import splash from '../assets/ui/splash.webp'
 import { cleanName, seconds, shareUrl } from '../challenge.ts'
@@ -34,7 +34,7 @@ export function victory(
   const name = cleanName(here.name)
   return {
     card: { fighter: me, opponent: opp, score: beaten ? null : [...s.match.score], name, ms: best?.ms ?? null, host: here.host },
-    url: shareUrl(here.base, best && { ...best, me, opp, level: s.level, stage: s.stage, arena: here.arena, name, version: __MAS_VERSION__ }),
+    url: shareUrl(here.base, best && { ...best, me, opp, level: s.level, stage: s.stage, arena: here.arena, name, rules: RULES }),
   }
 }
 

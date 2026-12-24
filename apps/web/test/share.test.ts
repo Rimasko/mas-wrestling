@@ -1,4 +1,4 @@
-import { createBout, createMatch } from 'bout'
+import { createBout, createMatch, RULES } from 'bout'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -32,7 +32,7 @@ describe('карточка победы', () => {
     expect(v.card).toEqual({ fighter: 'keskil', opponent: 'ivan', score: [2, 1], name: 'Нина', ms: 14230, host: 'x.test' })
     expect(v.url.startsWith('https://x.test/?from=challenge#vs=')).toBe(true)
     expect(parseChallenge(new URL(v.url).hash)).toMatchObject({
-      me: 'keskil', opp: 'ivan', level: 'normal', stage: null, arena: 'ysyakh', seed: 7, warnings: [0, 1], ms: 14230, name: 'Нина',
+      me: 'keskil', opp: 'ivan', level: 'normal', stage: null, arena: 'ysyakh', seed: 7, warnings: [0, 1], ms: 14230, rules: RULES, name: 'Нина',
     })
   })
   it('обогнанный вызов: поединок не кончен, счёта нет, а новый вызов есть', () => {
@@ -58,7 +58,7 @@ describe('карточка победы', () => {
 
 describe('кнопка «Поделиться»', () => {
   const common = { match: createMatch(), bout: createBout(1), fighters: ['ayaal', 'dyuluur'] as ['ayaal', 'dyuluur'] }
-  const challenge = parseChallenge('#vs=1.ayaal.dyuluur.easy.-.gym.5.00.60000.0000000000000000.')!
+  const challenge = parseChallenge('#vs=1.ayaal.dyuluur.easy.-.gym.5.00.60000.1.')!
   const screens = (onShare?: (() => void) | null) => [
     renderToStaticMarkup(createElement(Result, { ...common, onShare, onNext: () => {}, onMenu: () => {} })),
     renderToStaticMarkup(createElement(ChallengeResult, { ...common, challenge, onShare, onAgain: () => {}, onMenu: () => {} })),

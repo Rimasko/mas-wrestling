@@ -1,4 +1,4 @@
-import { FIGHTERS } from 'bout'
+import { FIGHTERS, RULES } from 'bout'
 import type { BoutState, FighterId, MatchState } from 'bout'
 import { verdict, verdictTitle } from '../../challenge.ts'
 import type { Challenge } from '../../challenge.ts'
@@ -18,10 +18,10 @@ export function ChallengeResult({ challenge, match, bout, fighters, onAgain, onM
   onShare?: (() => void) | null
 }) {
   const ms = Math.round(bout.t * 1000)
-  const v = verdict(challenge, bout.winner, ms, __MAS_VERSION__)
+  const v = verdict(challenge, bout.winner, ms, RULES)
   const [me, opp] = fighters
   // Проигравшему тоже надо знать, что сравнения не будет.
-  const outdated = v !== 'incomparable' && challenge.version !== __MAS_VERSION__
+  const outdated = v !== 'incomparable' && challenge.rules !== RULES
   return (
     <div className="screen sheet result">
       <h2>{verdictTitle(v, ms, challenge)}</h2>
