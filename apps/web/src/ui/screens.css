@@ -140,6 +140,9 @@ button.start:focus-visible { box-shadow: none !important; text-decoration: under
 .score b { font-size: 40px; font-variant-numeric: tabular-nums; }
 .score .me { text-align: right; color: #8dbbff; } .score .opp { text-align: left; color: #ff9d98; }
 
+/* Карточка победы, когда «Поделиться» недоступно. Долгое нажатие на ней должно открывать меню «Сохранить». */
+.share img { height: calc(var(--vh) * 62); min-height: 0; aspect-ratio: 9 / 16; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+
 /* Турнир: выбор бойца, сетка, награждение, таблица, переспрос. */
 .solo .picker { grid-template-columns: minmax(150px, 220px) auto; }
 .note { font-size: 13px; color: var(--rime); text-wrap: balance; }

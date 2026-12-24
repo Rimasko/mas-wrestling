@@ -5,6 +5,7 @@ import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES, playable } from 'tour
 import type { Account } from '../account.ts'
 import { ApiError, createRoom } from '../api.ts'
 import type { Career } from '../career.ts'
+import { counter } from '../counter.ts'
 import type { Fight, Game } from '../game.ts'
 import { bindKeyboard } from '../input/keyboard.ts'
 import { connectRoom, parseRoomHash, roomHash } from '../net/online.ts'
@@ -13,6 +14,8 @@ import { ARENAS } from '../scene/arenas/index.ts'
 import type { ArenaId } from '../scene/arenas/index.ts'
 import { hasModel } from '../scene/roster.ts'
 import type { Quality } from '../scene/view.ts'
+import { drawCard, victory } from '../share/card.ts'
+import { send } from '../share/send.ts'
 import { Hud } from './Hud.tsx'
 import { NetStatus } from './NetStatus.tsx'
 import { Pad } from './Pad.tsx'
@@ -34,6 +37,7 @@ import { Privacy } from './screens/Privacy.tsx'
 import { Result } from './screens/Result.tsx'
 import { Select } from './screens/Select.tsx'
 import { Settings } from './screens/Settings.tsx'
+import { ShareSheet } from './screens/ShareSheet.tsx'
 import { Splash } from './screens/Splash.tsx'
 import { TournamentSelect } from './screens/TournamentSelect.tsx'
 import { Versus } from './screens/Versus.tsx'
@@ -65,7 +69,8 @@ export function App({ game, career, account, resumed }: {
   /** Комната, в которую вернулись после перезагрузки: заставку пропускаем. */
   resumed: OnlineRoom | null
 }) {
-  const { screen, paused, mode, match, bout, fighters, arena: fightArena } = useSyncExternalStore(game.subscribe, game.getSnapshot)
+  const snapshot = useSyncExternalStore(game.subscribe, game.getSnapshot)
+  const { screen, paused, mode, match, bout, fighters, arena: fightArena } = snapshot
   const canvas = useRef<HTMLCanvasElement>(null)
   const [page, setPage] = useState<Page>(resumed ? 'online' : 'splash')
   const [intro, setIntro] = useState<Intro | null>(null)
@@ -325,7 +330,7 @@ export function App({ game, career, account, resumed }: {
       <Result
         match={match} bout={bout} fighters={fighters} notes={notes}
         nextLabel={!match.over ? 'Дальше' : finished?.champion ? 'Награждение' : 'К сетке'}
-        onNext={next} onMenu={match.over && finished?.champion ? undefined : () => leave('menu')}
+        onNext={next} onMenu={match.over && finished?.champion ? undefined : () => leave('menu')} onShare={share}
       />
     )
   }
@@ -343,15 +348,42 @@ export function App({ game, career, account, resumed }: {
       <Result
         match={match} bout={bout} fighters={fighters} notes={notes}
         nextLabel={online?.wantsNext ? 'Ждём соперника…' : match.over ? 'Реванш' : 'Дальше'}
-        onNext={gone || online?.lost ? undefined : () => game.nextBout()} onMenu={() => leaveRoom()}
+        onNext={gone || online?.lost ? undefined : () => game.nextBout()} onMenu={() => leaveRoom()} onShare={share}
       />
     )
   }
+
+  /** Готовая картинка победы: рисуется заранее, пока игрок смотрит на итог. */
+  const [card, setCard] = useState<{ file: File; url: string } | null>(null)
+  const [shareSheet, setShareSheet] = useState(false)
+  const won = screen === 'result' && match.over && match.winner === 0
+  useEffect(() => {
+    if (!won) return
+    let live = true
+    const { card, url } = victory(snapshot, {
+      arena: fightArena ?? arena, name: me?.nickname ?? name,
+      base: location.href.split(/[?#]/)[0]!, host: location.host,
+    })!
+    void drawCard(card).then(
+      (blob) => { if (live) setCard({ file: new File([blob], 'mas.png', { type: 'image/png' }), url }) },
+      () => {}, // Не нарисовалась — кнопки просто нет.
+    )
+    return () => {
+      live = false
+      setCard(null)
+      setShareSheet(false)
+    }
+  }, [won])
+  const share = card ? () => {
+    counter.shared()
+    void send(card.file, card.url).then((sent) => { if (sent === 'fallback') setShareSheet(true) })
+  } : undefined
 
   // Escape: шаг назад в меню, в бою — пауза и обратно.
   const escape = useRef(() => {})
   escape.current = () => {
     if (question) setQuestion(null)
+    else if (shareSheet) setShareSheet(false)
     else if (screen === 'bout') {
       if (mode === 'net') askLeave()
       else if (pauseSettings) setPauseSettings(false)
@@ -448,8 +480,9 @@ export function App({ game, career, account, resumed }: {
       )}
 
       {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? tournamentResult() : (
-        <Result match={match} bout={bout} fighters={fighters} onNext={() => game.nextBout()} onMenu={() => game.toMenu()} />
+        <Result match={match} bout={bout} fighters={fighters} onNext={() => game.nextBout()} onMenu={() => game.toMenu()} onShare={share} />
       ))}
+      {shareSheet && card && <ShareSheet image={card.file} url={card.url} onClose={() => setShareSheet(false)} />}
       {paused && !pauseSettings && (
         <Pause
           onResume={() => game.resume()} onSettings={() => setPauseSettings(true)}

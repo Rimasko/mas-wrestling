@@ -3,7 +3,7 @@ import type { BoutState, FighterId, MatchState } from 'bout'
 import { resultText } from '../text.ts'
 import { tap } from '../tap.ts'
 
-export function Result({ match, bout, fighters, notes = [], nextLabel = match.over ? 'Ещё раз' : 'Дальше', onNext, onMenu }: {
+export function Result({ match, bout, fighters, notes = [], nextLabel = match.over ? 'Ещё раз' : 'Дальше', onNext, onMenu, onShare }: {
   match: MatchState
   bout: BoutState
   fighters: readonly [FighterId, FighterId]
@@ -14,6 +14,8 @@ export function Result({ match, bout, fighters, notes = [], nextLabel = match.ov
   onNext?: () => void
   /** Без обработчика кнопки нет: перед награждением уходить некуда. */
   onMenu?: () => void
+  /** Есть, когда поединок выигран и картинка уже нарисована. */
+  onShare?: () => void
 }) {
   const { title, text } = resultText(match, bout, fighters)
   const [me, opp] = fighters
@@ -29,6 +31,8 @@ export function Result({ match, bout, fighters, notes = [], nextLabel = match.ov
       {notes.map((note) => <p key={note} className="note">{note}</p>)}
       <div className="row">
         {onNext && <button className="btn primary" autoFocus {...tap(onNext)}>{nextLabel}</button>}
+        {/* Не `tap()`: право на `navigator.share` даёт только обычное нажатие. */}
+        {onShare && <button className="btn" onClick={onShare}>Поделиться</button>}
         {onMenu && <button className="btn" {...tap(onMenu)}>Меню</button>}
       </div>
     </div>
