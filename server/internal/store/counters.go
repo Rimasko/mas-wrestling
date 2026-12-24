@@ -18,15 +18,16 @@ type CounterRow struct {
 }
 
 // Count прибавляет по единице каждому событию. Одна транзакция, чтобы оборванный
-// запрос не посчитал половину: клиент пришлёт всё заново.
-func (s *Store) Count(ctx context.Context, cohort, tag string, events []string) error {
+// запрос не посчитал половину: клиент пришлёт всё заново. since — самая старая когорта,
+// которую ещё принимают: по ней и считается предел меток.
+func (s *Store) Count(ctx context.Context, since, cohort, tag string, events []string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	if tag, err = boundTag(ctx, tx, tag); err != nil {
+	if tag, err = boundTag(ctx, tx, since, tag); err != nil {
 		return err
 	}
 	for _, e := range events {
@@ -40,12 +41,14 @@ func (s *Store) Count(ctx context.Context, cohort, tag string, events []string) 
 }
 
 // boundTag оставляет пустую и знакомую метку, а новую принимает, пока есть место.
-func boundTag(ctx context.Context, tx *sql.Tx, tag string) (string, error) {
+// Смотрит только на когорты не старше since: иначе кто угодно, заняв все места один раз,
+// навсегда оставил бы новые ссылки без метки.
+func boundTag(ctx context.Context, tx *sql.Tx, since, tag string) (string, error) {
 	if tag == "" || tag == otherTag {
 		return tag, nil
 	}
 	var known int
-	err := tx.QueryRowContext(ctx, `SELECT 1 FROM counters WHERE tag = ? LIMIT 1`, tag).Scan(&known)
+	err := tx.QueryRowContext(ctx, `SELECT 1 FROM counters WHERE cohort >= ? AND tag = ? LIMIT 1`, since, tag).Scan(&known)
 	if err == nil {
 		return tag, nil
 	}
@@ -53,7 +56,7 @@ func boundTag(ctx context.Context, tx *sql.Tx, tag string) (string, error) {
 		return "", err
 	}
 	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT tag) FROM counters WHERE tag <> '' AND tag <> ?`, otherTag).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(DISTINCT tag) FROM counters WHERE cohort >= ? AND tag <> '' AND tag <> ?`, since, otherTag).Scan(&n); err != nil {
 		return "", err
 	}
 	if n >= MaxTags {

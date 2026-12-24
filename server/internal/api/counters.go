@@ -38,7 +38,7 @@ func (s *Server) count(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "bad_request")
 		return
 	}
-	if err := s.store.Count(r.Context(), q.Cohort, q.Tag, q.Events); err != nil {
+	if err := s.store.Count(r.Context(), daysAgo(maxCohortAge), q.Cohort, q.Tag, q.Events); err != nil {
 		internal(w, r, err)
 		return
 	}

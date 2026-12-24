@@ -5,5 +5,9 @@ const tag = takeTag(url)
 if (tag !== null) history.replaceState(null, '', url)
 // Раньше игры: она заводит свои ключи `mas.*`, и новый игрок стал бы похож на старого.
 counter.visit(tag)
+// Вкладку на телефоне не закрывают сутками, а возврат на следующий день должен считаться.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') counter.wake()
+})
 // Отдельным куском: «открыл» уходит, не дожидаясь загрузки React и Three.js.
 void import('./main.tsx')

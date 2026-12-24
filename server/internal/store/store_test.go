@@ -337,11 +337,11 @@ func TestCounters(t *testing.T) {
 	each(t, func(t *testing.T, _ string, s *Store) {
 		ctx := context.Background()
 		for range 2 {
-			if err := s.Count(ctx, "2026-12-24", "reel", []string{"open", "loaded"}); err != nil {
+			if err := s.Count(ctx, "2026-10-24", "2026-12-24", "reel", []string{"open", "loaded"}); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := s.Count(ctx, "2026-12-01", "", []string{"open"}); err != nil {
+		if err := s.Count(ctx, "2026-10-24", "2026-12-01", "", []string{"open"}); err != nil {
 			t.Fatal(err)
 		}
 		got, err := s.Counters(ctx, "2026-12-20")
@@ -356,7 +356,7 @@ func TestCounterTagsAreBounded(t *testing.T) {
 	each(t, func(t *testing.T, _ string, s *Store) {
 		ctx := context.Background()
 		for i := range MaxTags + 2 {
-			if err := s.Count(ctx, "2026-12-24", fmt.Sprintf("t%d", i), []string{"open"}); err != nil {
+			if err := s.Count(ctx, "2026-10-24", "2026-12-24", fmt.Sprintf("t%d", i), []string{"open"}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -369,11 +369,33 @@ func TestCounterTagsAreBounded(t *testing.T) {
 			t.Fatal(len(tags), tags["other"])
 		}
 		// Знакомая метка и пустая проходят и после заполнения.
-		s.Count(ctx, "2026-12-24", "t0", []string{"loaded"})
-		s.Count(ctx, "2026-12-24", "", []string{"open"})
+		s.Count(ctx, "2026-10-24", "2026-12-24", "t0", []string{"loaded"})
+		s.Count(ctx, "2026-10-24", "2026-12-24", "", []string{"open"})
 		rows, _ = s.Counters(ctx, "2026-12-24")
 		if !slices.Contains(rows, CounterRow{"2026-12-24", "t0", "loaded", 1}) || !slices.Contains(rows, CounterRow{"2026-12-24", "", "open", 1}) {
 			t.Fatal(rows)
+		}
+	})
+}
+
+func TestCounterTagsOfOldCohortsDoNotBlock(t *testing.T) {
+	each(t, func(t *testing.T, _ string, s *Store) {
+		ctx := context.Background()
+		for i := range MaxTags {
+			if err := s.Count(ctx, "2026-01-01", "2026-01-01", fmt.Sprintf("t%d", i), []string{"open"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Старая метка тоже проходит заново: знакомые ищутся только среди действующих когорт.
+		for _, tag := range []string{"fresh", "t0"} {
+			if err := s.Count(ctx, "2026-10-24", "2026-12-24", tag, []string{"open"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows, err := s.Counters(ctx, "2026-10-24")
+		want := []CounterRow{{"2026-12-24", "fresh", "open", 1}, {"2026-12-24", "t0", "open", 1}}
+		if err != nil || !slices.Equal(rows, want) {
+			t.Fatal(rows, err)
 		}
 	})
 }

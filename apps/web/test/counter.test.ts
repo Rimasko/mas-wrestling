@@ -84,6 +84,18 @@ describe('счётчик', () => {
     expect(names(sent)).toEqual(['open', ...expected])
   })
 
+  it('вкладка открыта с вечера: возврат считается, когда её снова видно, и один раз', async () => {
+    const { counter, sent, clock } = setup({ at: date(12, 24, 23, 50) })
+    counter.visit(null)
+    await flush()
+    clock.at = date(12, 25, 8)
+    counter.wake()
+    await flush()
+    counter.wake()
+    await flush()
+    expect(names(sent)).toEqual(['open', 'return1'])
+  })
+
   it('старый игрок не считается', async () => {
     const storage = memory()
     storage.setItem('mas.help', '1')
@@ -108,6 +120,7 @@ describe('счётчик', () => {
     expect(() => {
       counter.visit('reel')
       counter.loaded()
+      counter.wake()
     }).not.toThrow()
     await flush()
     expect(sent).toEqual([])

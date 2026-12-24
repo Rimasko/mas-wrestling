@@ -24,6 +24,8 @@ export interface Counter {
   /** Начало визита; до него остальные методы молчат. */
   visit(from: string | null): void
   loaded(): void
+  /** Вкладку снова видно: за это время мог начаться новый день. */
+  wake(): void
   watch(game: Pick<Game, 'onEvents' | 'subscribe' | 'getSnapshot'>): void
 }
 
@@ -129,6 +131,15 @@ export function createCounter({ storage, now, send }: CounterDeps): Counter {
     })
   }
 
+  /** `open` и возврат по сегодняшней дате; уже посчитанное второй раз не уходит. */
+  function check(): void {
+    if (!on) return
+    safely(() => {
+      const days = age(read().first, now())
+      add('open', ...(days === 1 ? ['return1' as const] : days === 7 ? ['return7' as const] : []))
+    })
+  }
+
   return {
     visit(from) {
       if (!storage) return
@@ -137,12 +148,13 @@ export function createCounter({ storage, now, send }: CounterDeps): Counter {
           if (played(storage)) return
           write({ first: day(now()), tag: from && TAG.test(from) ? from : '', done: [], sent: [] })
         }
-        const days = age(read().first, now())
+        read()
         on = true
-        add('open', ...(days === 1 ? ['return1' as const] : days === 7 ? ['return7' as const] : []))
+        check()
       })
     },
     loaded: () => add('loaded'),
+    wake: check,
     watch(game) {
       game.onEvents.add((e) => {
         if (!on) return
