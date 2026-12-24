@@ -1,7 +1,7 @@
 import { FIGHTER_IDS, FIGHTERS, RULES } from 'bout'
 import type { BoutState, FighterId, Level } from 'bout'
 import {
-  applySync, loadProgress, newProgress, nextBout, parseProgress, PROGRESS_KEY, recordTournamentBout, saveProgress, STAGES, startTournament,
+  addHistory, applySync, loadProgress, newProgress, nextBout, parseProgress, PROGRESS_KEY, recordTournamentBout, saveProgress, STAGES, startTournament,
 } from 'tournament'
 import type { BoutOutcome, BoutRecord, CurrentTournament, KeyValue, Progress, SyncResponse } from 'tournament'
 import type { BoutRecord as Win } from './challenge.ts'
@@ -156,6 +156,12 @@ export class Career {
     const { current } = progress
     if (current && this.live === liveMark(current)) next.current = current
     this.set({ ...this.state, progress: next })
+  }
+
+  /** Турниры из аккаунта, которых на этом устройстве нет. */
+  addHistory(raw: readonly unknown[], accountId: string): void {
+    const progress = addHistory(this.state.progress, raw, accountId)
+    if (progress !== this.state.progress) this.set({ ...this.state, progress })
   }
 
   /** Аккаунт удалён: записи снова ничьи и переедут в следующий. */

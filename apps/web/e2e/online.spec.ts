@@ -311,19 +311,47 @@ test.describe('с сервером', () => {
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mas.progress.v1')!).owner)).not.toBeNull()
   })
 
+  /** Прогресс игрока с одним выигранным кубком. Сервер пересчитывает очки, поэтому турнир настоящий. */
+  const played = (id: string) => {
+    if (localStorage.getItem('mas.progress.v1')) return
+    const bout = { winner: 0, reason: 'pulled', seconds: 17, warnings: [0, 0] }
+    const match = (n: number, opponent: string) =>
+      ({ id: `${id}:${n}`, stage: n + 1, opponent, won: true, wins: 2, losses: 0, score: 354, bouts: [bout, bout] })
+    localStorage.setItem('mas.progress.v1', JSON.stringify({
+      deviceId: id, unlocked: ['ayaal'], current: null, owner: null,
+      finished: [{
+        id, division: 'men', size: 4, level: 'normal', fighter: 'ayaal', champion: true, replayUsed: false, score: 1158, finishedAt: Date.now(),
+        matches: [match(1, 'aisen'), match(2, 'dyuluur')],
+      }],
+    }))
+  }
+
+  test('турнир с одного устройства виден на другом', async ({ browser }) => {
+    const id = `e2e-${Date.now()}`
+    const signIn = async (page: Page) => {
+      await button(page, 'Вход').click()
+      await button(page, 'Вход для разработки').click()
+      await expect(button(page, 'Вход')).toBeHidden()
+    }
+    const finished = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('mas.progress.v1')!).finished.length)
+    const first = await player(browser, '/', (p) => p.addInitScript(played, id))
+    const moved = first.waitForResponse((r) => r.url().endsWith('/api/sync') && r.ok())
+    await signIn(first)
+    await moved
+    // Вход-заглушка узнаёт игрока по deviceId, а прогресса на втором устройстве нет.
+    const second = await player(browser, '/', (p) => p.addInitScript((id) => {
+      if (!localStorage.getItem('mas.progress.v1')) localStorage.setItem('mas.progress.v1', JSON.stringify({ deviceId: id }))
+    }, id))
+    await signIn(second)
+    await expect.poll(() => finished(second)).toBe(1)
+    await button(second, 'Таблица').click()
+    await button(second, 'Мои').click()
+    await expect(second.locator('tbody tr')).toContainText('1158')
+  })
+
   test('вход, перенос прогресса, общая таблица, имя и удаление аккаунта', async ({ browser }) => {
     const id = `e2e-${Date.now()}`
-    const page = await player(browser, '/', (p) => p.addInitScript((id) => {
-      if (localStorage.getItem('mas.progress.v1')) return
-      const bout = { winner: 0, reason: 'pulled', seconds: 17, warnings: [0, 0] }
-      localStorage.setItem('mas.progress.v1', JSON.stringify({
-        deviceId: id, unlocked: ['ayaal'], current: null, owner: null,
-        finished: [{
-          id, division: 'men', size: 4, level: 'normal', fighter: 'ayaal', champion: true, replayUsed: false, score: 796, finishedAt: Date.now(),
-          matches: [{ id: `${id}:1`, stage: 2, opponent: 'aisen', won: true, wins: 2, losses: 0, score: 346, bouts: [bout, bout] }],
-        }],
-      }))
-    }, id))
+    const page = await player(browser, '/', (p) => p.addInitScript(played, id))
     await button(page, 'Вход').click()
     await page.getByLabel('Твоё имя').fill('Айта')
     await button(page, 'Вход для разработки').click()
@@ -340,7 +368,7 @@ test.describe('с сервером', () => {
     await button(page, 'Таблица').click()
     await button(page, 'Лучшие').click()
     await expect(page.getByText('Общая таблица.')).toBeVisible()
-    await expect(page.locator('tbody tr', { hasText: 'Эрэл' })).toContainText('796')
+    await expect(page.locator('tbody tr', { hasText: 'Эрэл' })).toContainText('1158')
     await expect(page.locator('tfoot')).toContainText('Эрэл (твой лучший)')
 
     await button(page, '‹ Назад').click()

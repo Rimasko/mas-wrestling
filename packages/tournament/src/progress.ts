@@ -351,6 +351,8 @@ export interface SyncResponse {
   skipped: string[]
   unlocked: FighterId[]
   current: CurrentTournament | null
+  /** Сколько турниров в аккаунте; сервер постарше этого не говорит. */
+  total?: number
 }
 
 /** Тело `POST /api/sync`. `null` — записи принадлежат другому аккаунту и не отправляются. */
@@ -370,4 +372,20 @@ export function applySync(p: Progress, response: SyncResponse, accountId: string
     unread = { ...unread, current: null }
   }
   return { ...p, unlocked: unlockedList(p.unlocked, response.unlocked), current, owner: accountId, unread }
+}
+
+/**
+ * Турниры из аккаунта, которых здесь нет: сыграны на другом устройстве или стёрты на этом.
+ * Свою запись не заменяем: в ней могло остаться больше, чем хранит сервер.
+ */
+export function addHistory(p: Progress, raw: readonly unknown[], accountId: string): Progress {
+  if (p.owner !== accountId) return p
+  const known = new Set([...p.finished, ...p.unread.finished as { id: string }[]].map((t) => t.id))
+  const fresh = raw.filter((t) => isTournament(t) && !known.has((t as { id: string }).id))
+  if (fresh.length === 0) return p
+  return {
+    ...p,
+    finished: [...p.finished, ...list(fresh, parseFinished)].sort((a, b) => a.finishedAt - b.finishedAt),
+    unread: { ...p.unread, finished: [...p.unread.finished, ...fresh.filter((t) => !parseFinished(t))] },
+  }
 }

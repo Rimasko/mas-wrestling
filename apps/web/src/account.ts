@@ -46,6 +46,8 @@ export class Account {
   private state: AccountState = { config: null, me: null, notice: null }
   private listeners = new Set<() => void>()
   private syncing: Promise<void> | null = null
+  /** История за этот запуск уже сверена. Второй раз нельзя: «Стереть прогресс» вернуло бы всё в ту же секунду. */
+  private checked = false
 
   constructor(private career: Career) {}
 
@@ -82,6 +84,7 @@ export class Account {
     try {
       const me = await api.getMe()
       this.mark(true)
+      this.checked = false
       this.set({ me })
     } catch (error) {
       // Сеть могла пропасть — тогда пометку оставляем и спросим при следующем запуске.
@@ -102,10 +105,39 @@ export class Account {
     const request = syncRequest(this.career.getSnapshot().progress, me.id)
     if (!request) return this.set({ notice: 'Записи на этом устройстве принадлежат другому аккаунту и не отправляются.' })
     try {
-      for (const batch of syncBatches(request)) this.career.merge(await api.sync(batch), me.id)
+      let accepted = 0
+      let total = 0
+      for (const batch of syncBatches(request)) {
+        const response = await api.sync(batch)
+        this.career.merge(response, me.id)
+        accepted += response.accepted.length
+        total = response.total ?? 0
+      }
+      if (!this.checked) this.checked = total <= accepted || await this.pull(me.id)
     } catch {
       // Нет сети или сервер занят: повторим при следующем запуске, по id ничего не удвоится.
       this.set({ notice: 'Прогресс пока не отправлен: попробуем позже.' })
+    }
+  }
+
+  /** Забирает турниры с других устройств. `false` — не все: доберём при следующем переносе. */
+  private async pull(accountId: string): Promise<boolean> {
+    const list: unknown[] = []
+    let after: string | null = null
+    try {
+      do {
+        const page = await api.history(after)
+        // Пока ждали, могли выйти или сменить аккаунт.
+        if (this.state.me?.id !== accountId) return false
+        list.push(...page.tournaments)
+        after = page.next
+      } while (after !== null)
+      return true
+    } catch {
+      return false
+    } finally {
+      // Разом, а не по странице: каждая запись прогресса начинает новый перенос.
+      if (this.state.me?.id === accountId) this.career.addHistory(list, accountId)
     }
   }
 

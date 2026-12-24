@@ -60,6 +60,7 @@ type SyncResult struct {
 	Skipped  []string        `json:"skipped"`  // чужие или сверх предела
 	Unlocked []string        `json:"unlocked"`
 	Current  json.RawMessage `json:"current"`
+	Total    int             `json:"total"` // сколько турниров в аккаунте: по нему клиент видит, что у него не все
 }
 
 // Sync объединяет присланное с сохранённым. Повторный вызов ничего не удваивает.
@@ -147,6 +148,7 @@ func (s *Store) Sync(ctx context.Context, userID string, unlocked []string, cur 
 		}
 	}
 
+	res.Total = count
 	list, err := json.Marshal(res.Unlocked)
 	if err != nil {
 		return res, err

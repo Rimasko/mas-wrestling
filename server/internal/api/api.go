@@ -70,6 +70,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/me", s.rename)
 	mux.HandleFunc("DELETE /api/me", s.deleteMe)
 	mux.HandleFunc("POST /api/sync", s.sync)
+	mux.HandleFunc("GET /api/tournaments", s.limited("history", 60, s.history))
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/rooms", s.limited("rooms", 10, s.createRoom))
 	mux.HandleFunc("GET /api/rooms", s.limited("list", 60, s.listRooms))

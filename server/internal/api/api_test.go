@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -122,7 +123,7 @@ func TestAccountAndSync(t *testing.T) {
 	for range 2 {
 		got := s.want(200, "POST", "/api/sync", body)
 		raw, _ := json.Marshal(got)
-		want := `{"accepted":["dry-cup"],"current":{"division":"men","fighter":"ayaal","id":"c1","level":"easy","matches":[],"seed":1,"stage":0,"updatedAt":5},"skipped":["bad","big"],"unlocked":["ayaal"]}`
+		want := `{"accepted":["dry-cup"],"current":{"division":"men","fighter":"ayaal","id":"c1","level":"easy","matches":[],"seed":1,"stage":0,"updatedAt":5},"skipped":["bad","big"],"total":1,"unlocked":["ayaal"]}`
 		if string(raw) != want {
 			t.Fatal(string(raw))
 		}
@@ -146,6 +147,44 @@ func TestAccountAndSync(t *testing.T) {
 	s.want(401, "GET", "/api/me", "")
 	if rows := s.want(200, "GET", "/api/leaderboard?board=best&division=men", "")["rows"].([]any); len(rows) != 0 {
 		t.Fatal(rows)
+	}
+}
+
+func TestHistoryPages(t *testing.T) {
+	s := newSite(t, nil)
+	s.want(401, "GET", "/api/tournaments", "")
+	s.want(204, "POST", "/api/auth/dev", `{"subject":"a","consent":true}`)
+	if got := s.want(200, "GET", "/api/tournaments", ""); len(got["tournaments"].([]any)) != 0 || got["next"] != nil {
+		t.Fatal(got)
+	}
+	var list []store.Tournament
+	for i := range historyPage + 1 {
+		c := clone(t, samples(t)["champion-duel"])
+		c.ID, c.FinishedAt = fmt.Sprintf("t%03d", i), int64(1000+i)
+		for m := range c.Matches {
+			c.Matches[m].ID = fmt.Sprintf("%s:%d", c.ID, m+1)
+		}
+		list = append(list, c)
+	}
+	raw, _ := json.Marshal(map[string]any{"tournaments": list})
+	s.want(200, "POST", "/api/sync", string(raw))
+
+	first := s.want(200, "GET", "/api/tournaments", "")
+	if len(first["tournaments"].([]any)) != historyPage || first["next"] != "1049.t049" {
+		t.Fatal(len(first["tournaments"].([]any)), first["next"])
+	}
+	second := s.want(200, "GET", "/api/tournaments?after=1049.t049", "")
+	if len(second["tournaments"].([]any)) != 1 || second["next"] != nil {
+		t.Fatal(second)
+	}
+	// Запись возвращается такой, какой её прислала игра.
+	back, _ := json.Marshal(second["tournaments"].([]any)[0])
+	var got store.Tournament
+	if json.Unmarshal(back, &got); !reflect.DeepEqual(got, list[historyPage]) {
+		t.Fatalf("%+v", got)
+	}
+	for _, bad := range []string{"x", "5", "-1.t1", "5.", "5.а", "99999999999999999999.t1", "1.5.t1"} {
+		s.want(400, "GET", "/api/tournaments?after="+url.QueryEscape(bad), "")
 	}
 }
 

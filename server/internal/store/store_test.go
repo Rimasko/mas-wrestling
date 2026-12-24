@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -256,6 +257,71 @@ func TestLeaderboardStaysFast(t *testing.T) {
 		}
 		if best > 200*time.Millisecond {
 			t.Fatalf("таблица строилась %v", best)
+		}
+		t.Log(best)
+	})
+}
+
+// Страницы обязаны отдать всё ровно по разу, даже когда турниры закончены в одну миллисекунду.
+func TestHistory(t *testing.T) {
+	each(t, func(t *testing.T, _ string, s *Store) {
+		ctx := context.Background()
+		a, b := user(t, s, "a"), user(t, s, "b")
+		seed := int64(7)
+		var mine []Tournament
+		for i := range 120 {
+			c := cup(fmt.Sprintf("a%03d", i), i, int64(i/7))
+			if i%2 == 0 { // остальные — как от прежней сборки
+				c.Seed, c.Roster = &seed, []string{"ayaal", "aisen"}
+				c.Matches[0].Bouts[0].Warnings, c.Matches[0].Bouts[0].Rules = [2]int{0, 1}, 1
+			}
+			second := c.Matches[0]
+			second.ID, second.Stage = c.ID+"-m2", 2
+			c.Matches = append(c.Matches, second)
+			mine = append(mine, c)
+		}
+		if r := sync(t, s, a, nil, nil, mine...); r.Total != 120 {
+			t.Fatal(r.Total)
+		}
+		if r := sync(t, s, b, nil, nil, cup("b1", 1, 3)); r.Total != 1 {
+			t.Fatal(r.Total)
+		}
+		var got []Tournament
+		var after Cursor
+		for _, size := range []int{50, 50, 20, 0} {
+			page, err := s.History(ctx, a, after, 50)
+			if err != nil || len(page) != size || page == nil {
+				t.Fatal(len(page), err)
+			}
+			got = append(got, page...)
+			if size > 0 {
+				after = Cursor{page[size-1].FinishedAt, page[size-1].ID}
+			}
+		}
+		if !reflect.DeepEqual(got, mine) {
+			t.Fatalf("%+v", got[:2])
+		}
+	})
+}
+
+func TestHistoryStaysFast(t *testing.T) {
+	each(t, func(t *testing.T, _ string, s *Store) {
+		a := user(t, s, "a")
+		var many []Tournament
+		for i := range MaxTournaments {
+			many = append(many, cup(fmt.Sprintf("t%04d", i), i, int64(i)))
+		}
+		sync(t, s, a, nil, nil, many...)
+		best := time.Hour
+		for range 3 {
+			began := time.Now()
+			if page, err := s.History(context.Background(), a, Cursor{1000, ""}, 50); err != nil || len(page) != 50 {
+				t.Fatal(len(page), err)
+			}
+			best = min(best, time.Since(began))
+		}
+		if best > 200*time.Millisecond {
+			t.Fatalf("страница строилась %v", best)
 		}
 		t.Log(best)
 	})

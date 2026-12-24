@@ -2,7 +2,7 @@ import { FIGHTER_IDS } from 'bout'
 import type { FighterId } from 'bout'
 import { describe, expect, it } from 'vitest'
 import {
-  applySync, bestBoard, loadProgress, localRows, myBoard, newProgress, nextBout, parseProgress, playable, PROGRESS_KEY,
+  addHistory, applySync, bestBoard, loadProgress, localRows, myBoard, newProgress, nextBout, parseProgress, playable, PROGRESS_KEY,
   recordTournamentBout, saveProgress, serialize, startTournament, syncRequest, winnersBoard,
 } from '../src/index.ts'
 import type { BoutRecord, BoardRow, KeyValue, Progress } from '../src/index.ts'
@@ -243,5 +243,18 @@ describe('переезд в аккаунт', () => {
     expect(syncRequest(p, 'u1')).toMatchObject({ current: { id: 't1' }, tournaments: [] })
     expect(syncRequest({ ...p, owner: null }, 'u2')).not.toBeNull()
     expect(syncRequest(newProgress('d'), 'u')!.unlocked.every((id) => FIGHTER_IDS.includes(id))).toBe(true)
+  })
+  it('история из аккаунта: недостающие добавляются по порядку, свои не двоятся', () => {
+    const mine = { ...play(start(['ayaal', 'dyuluur']), win, win), owner: 'u1' }
+    const [t] = mine.finished
+    const future = { ...t, id: 'future', fighter: 'timir' }
+    const list = [{ ...t, id: 'late', finishedAt: 9 }, { ...t, score: 1 }, { ...t, id: 'early', finishedAt: 1 }, future, 'мусор']
+    const p = addHistory(mine, list, 'u1')
+    expect(p.finished.map((x) => x.id)).toEqual(['early', 't1', 'late'])
+    expect(p.finished[1]).toBe(t)
+    expect(p.unread.finished).toEqual([future])
+    expect(addHistory(p, list, 'u1')).toBe(p)
+    expect(addHistory(mine, list, 'u2')).toBe(mine)
+    expect(addHistory({ ...mine, owner: null }, list, 'u1').finished).toHaveLength(1)
   })
 })

@@ -58,6 +58,9 @@ export const rename = (nickname: string) => call<Me>('PATCH', 'api/me', { nickna
 export const deleteMe = () => call<void>('DELETE', 'api/me')
 export const logout = () => call<void>('POST', 'api/logout')
 export const sync = (request: SyncRequest) => call<SyncResponse>('POST', 'api/sync', request)
+/** Законченные турниры аккаунта, старые первыми. Разбирает их `addHistory`: сервер может быть новее нас. */
+export const history = (after: string | null) =>
+  call<{ tournaments: unknown[]; next: string | null }>('GET', `api/tournaments${after === null ? '' : `?after=${encodeURIComponent(after)}`}`)
 export const googleLogin = (credential: string) => call<void>('POST', 'api/auth/google', { credential, consent: true })
 export const devLogin = (subject: string) => call<void>('POST', 'api/auth/dev', { subject, consent: true })
 export interface OpenRoom {
