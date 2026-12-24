@@ -57,7 +57,8 @@ export interface Fighter {
 }
 
 export type Phase = 'ready' | 'live' | 'over'
-export type EndReason = 'pulled' | 'torn' | 'fell' | 'warnings' | 'time'
+export const END_REASONS = ['pulled', 'torn', 'fell', 'warnings', 'time'] as const
+export type EndReason = (typeof END_REASONS)[number]
 
 export type BoutEvent =
   | { type: 'go' }

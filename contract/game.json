@@ -1,0 +1,24 @@
+{
+  "fighters": {
+    "ayaal": "men",
+    "dyuluur": "men",
+    "aisen": "men",
+    "keskil": "men",
+    "ivan": "men",
+    "sandal": "men",
+    "tuyaara": "women",
+    "sardaana": "women"
+  },
+  "levels": [
+    "easy",
+    "normal",
+    "hard"
+  ],
+  "reasons": [
+    "pulled",
+    "torn",
+    "fell",
+    "warnings",
+    "time"
+  ]
+}

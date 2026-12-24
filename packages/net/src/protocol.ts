@@ -53,6 +53,10 @@ export interface PingMessage {
 
 export type PeerMessage = InMessage | HashMessage | NextMessage | ReadyMessage
 
+/** Всё, что игроки шлют друг другу через сервер. Запись, а не список: забытый вид не пройдёт проверку типов. */
+const KINDS: Record<(PeerMessage | PingMessage)['t'], true> = { in: true, hash: true, ping: true, pong: true, next: true, ready: true }
+export const RELAYED = Object.keys(KINDS)
+
 export type ServerMessage =
   | { t: 'joined'; side: Side; secret: string; seed?: number; fighters?: [FighterId, FighterId]; names?: [string, string] }
   | { t: 'start'; side: Side; seed: number; fighters: [FighterId, FighterId]; names?: [string, string] }

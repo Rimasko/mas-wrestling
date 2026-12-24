@@ -1,4 +1,4 @@
-import { createMatch, FIGHTERS, recordBout } from 'bout'
+import { createMatch, END_REASONS, FIGHTERS, recordBout } from 'bout'
 import type { BoutState, Division, FighterArena, FighterId, Level, MatchState } from 'bout'
 import { bracket, bracketSize, CHAMPION, divisionRoster, firstStage, opponentAt, STAGE_ARENA } from './bracket.ts'
 import type { BracketRound, BracketSize, StageNo } from './bracket.ts'
@@ -91,7 +91,7 @@ const list = <T>(v: unknown, parse: (x: unknown) => T | null): T[] =>
 
 function parseBout(v: unknown): BoutRecord | null {
   if (!isObj(v) || !oneOf([0, 1, null] as const, v.winner) || !isNum(v.seconds)) return null
-  if (!oneOf(['pulled', 'torn', 'fell', 'warnings', 'time'] as const, v.reason)) return null
+  if (!oneOf(END_REASONS, v.reason)) return null
   const w = Array.isArray(v.warnings) && isNum(v.warnings[0]) && isNum(v.warnings[1]) ? v.warnings : [0, 0]
   return { winner: v.winner, reason: v.reason, seconds: v.seconds, warnings: [w[0], w[1]] }
 }

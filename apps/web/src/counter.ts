@@ -5,7 +5,7 @@ import type { Game } from './game.ts'
  * суммы, поэтому «не больше раза на браузер» помнит сам браузер. Любая неполадка выключает
  * счётчик молча: игре он мешать не должен.
  */
-const EVENTS = ['open', 'loaded', 'bout1_start', 'bout1_end', 'match1_end', 'bout2_start', 'return1', 'return7', 'share', 'challenge_open'] as const
+export const EVENTS = ['open', 'loaded', 'bout1_start', 'bout1_end', 'match1_end', 'bout2_start', 'return1', 'return7', 'share', 'challenge_open'] as const
 export type CounterEvent = (typeof EVENTS)[number]
 
 export interface CounterBody {

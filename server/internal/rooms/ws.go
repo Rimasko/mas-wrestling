@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -17,6 +18,9 @@ const (
 	writeTimeout = 5 * time.Second
 	joinTimeout  = 10 * time.Second
 )
+
+// relayed — сообщения игроков друг другу. Остальное шлёт только сервер.
+var relayed = []string{"in", "hash", "ping", "pong", "next", "ready"}
 
 // client — очередь на отправку одного соединения. Пишет только своя горутина,
 // чтобы медленный получатель не тормозил комнату.
@@ -145,12 +149,10 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 		var kindOf string
 		json.Unmarshal(head["t"], &kindOf)
-		switch kindOf {
-		case "in", "hash", "ping", "pong", "next", "ready":
-			h.relay(r, side, raw)
-		default:
+		if !slices.Contains(relayed, kindOf) {
 			c.send(message{T: "error", Code: "bad_request"})
 			return
 		}
+		h.relay(r, side, raw)
 	}
 }
