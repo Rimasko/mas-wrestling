@@ -109,15 +109,14 @@ export class Career {
     if (!c) return null
     const next = nextBout(c)
     return {
+      kind: 'tournament',
       fighters: [c.fighter, next.opponent],
       level: c.level,
       stage: STAGES[next.stage],
       arena: next.arena,
-      score: next.match.score,
-      warnings: next.match.warnings,
+      match: next.match,
       seed: next.seed,
       wins: wins(c),
-      untilWinner: true,
       onStart: () => {
         this.live = liveMark(c)
         this.mark(this.live)
@@ -129,8 +128,6 @@ export class Career {
         const now = this.state.progress.current
         if (now && liveMark(now) === liveMark(c)) this.record(bout)
       },
-      // Пустой, но нужен: по нему игра отличает турнир от свободного боя.
-      onMatch: () => {},
     }
   }
 

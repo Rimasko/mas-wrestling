@@ -1,4 +1,4 @@
-import { createBout, hashBout } from 'bout'
+import { createBout, createMatch, hashBout } from 'bout'
 import type { BoutState, FighterId, Side } from 'bout'
 import { PROGRESS_KEY } from 'tournament'
 import { describe, expect, it } from 'vitest'
@@ -59,6 +59,16 @@ describe('прогресс и ход турнира', () => {
       expect(new Career(storage, roster).getSnapshot().progress.finished).toHaveLength(1)
     })
 
+  it('победа и две ничьи: экран и турнир заканчивают поединок вместе', () => {
+    const career = new Career(memory())
+    career.start('ayaal', 'easy')
+    career.record(bout(0))
+    career.record(Object.assign(bout(0), { winner: null }))
+    expect(career.fight()!.match).toMatchObject({ score: [1, 0], round: 2, untilWinner: true })
+    career.record(Object.assign(bout(0), { winner: null }))
+    expect(career.getSnapshot().outcome!.match).toMatchObject({ won: true, wins: 1, losses: 0 })
+  })
+
   it('перезагрузка между схватками сохраняет счёт, соперника, seed и предупреждения', () => {
     const storage = memory()
     const career = new Career(storage)
@@ -66,8 +76,8 @@ describe('прогресс и ход турнира', () => {
     career.record(Object.assign(bout(1), { warnings: [1, 0] }))
     const before = career.fight()!
     const after = new Career(storage).fight()!
-    expect(after.score).toEqual([0, 1])
-    expect(after.warnings).toEqual([1, 0])
+    expect(after.match!.score).toEqual([0, 1])
+    expect(after.match!.warnings).toEqual([1, 0])
     expect([after.fighters, after.seed]).toEqual([before.fighters, before.seed])
   })
 
@@ -79,7 +89,7 @@ describe('прогресс и ход турнира', () => {
     const again = new Career(storage)
     expect(again.getSnapshot().interrupted).toBe(true)
     expect(again.getSnapshot().progress.current!.replayUsed).toBe(false)
-    expect([again.fight()!.score, again.fight()!.seed]).toEqual([career.fight()!.score, career.fight()!.seed])
+    expect([again.fight()!.match!.score, again.fight()!.seed]).toEqual([career.fight()!.match!.score, career.fight()!.seed])
     again.fight()!.onStart!()
     expect(again.getSnapshot().interrupted).toBe(false)
   })
@@ -105,12 +115,12 @@ describe('прогресс и ход турнира', () => {
     career.merge(response, 'u1')
     expect(career.getSnapshot().progress.current!.id).toBe(current!.id)
     fight.onBout!(undefined as never, bout(0))
-    expect(career.fight()!.score).toEqual([1, 0])
+    expect(career.fight()!.match!.score).toEqual([1, 0])
     career.merge(response, 'u1')
     expect(career.getSnapshot().progress.current!.id).toBe('other')
     // Итог схватки прежнего турнира новому не достаётся.
     fight.onBout!(undefined as never, bout(0))
-    expect(career.fight()!.score).toEqual([0, 0])
+    expect(career.fight()!.match!.score).toEqual([0, 0])
   })
 
   it('доигранная схватка пометку снимает, не начатая — не ставит', () => {
@@ -121,7 +131,7 @@ describe('прогресс и ход турнира', () => {
     career.fight()!.onStart!()
     career.record(bout(0))
     expect(storage.data.get(LIVE_KEY)).toBe('')
-    expect(new Career(storage).fight()!.score).toEqual([1, 0])
+    expect(new Career(storage).fight()!.match!.score).toEqual([1, 0])
   })
 
   it('сдача проигрывает поединок: сперва переигровка, потом вылет', () => {
@@ -130,7 +140,7 @@ describe('прогресс и ход турнира', () => {
     career.record(bout(0))
     career.surrender()
     expect(career.getSnapshot().progress.current!.replayUsed).toBe(true)
-    expect(career.fight()!.score).toEqual([0, 0])
+    expect(career.fight()!.match!.score).toEqual([0, 0])
     career.surrender()
     const { progress, outcome } = career.getSnapshot()
     expect(progress.current).toBeNull()
@@ -194,11 +204,14 @@ describe('прогресс и ход турнира', () => {
     expect(best).toEqual(fast)
 
     const replay = new Game()
-    replay.play({ fighters: reloaded.fighters, level: 'easy', stage: reloaded.stage, seed: fast.seed, warnings: fast.warnings, single: true })
+    replay.play({
+      kind: 'challenge', fighters: reloaded.fighters, level: 'easy', stage: reloaded.stage, seed: fast.seed,
+      match: { ...createMatch(), warnings: fast.warnings },
+    })
     expect(hashBout(replay.getSnapshot().bout)).toBe(start)
 
     // Свободный бой после турнира чужих побед не наследует.
-    game.play({ fighters: ['ayaal', 'dyuluur'], level: 'easy' })
+    game.play({ kind: 'free', fighters: ['ayaal', 'dyuluur'], level: 'easy' })
     expect(game.getSnapshot().best).toBeNull()
   })
 

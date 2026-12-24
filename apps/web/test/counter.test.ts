@@ -176,7 +176,7 @@ describe('счётчик', () => {
       snap().bout.fighters[winner === 0 ? 1 : 0].grip = 0
       run(() => snap().screen === 'result')
     }
-    game.play({ fighters: ['ayaal', 'dyuluur'], level: 'easy' })
+    game.play({ kind: 'free', fighters: ['ayaal', 'dyuluur'], level: 'easy' })
     win(0)
     game.nextBout()
     win(0)

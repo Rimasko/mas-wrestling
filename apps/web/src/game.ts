@@ -8,10 +8,14 @@ import type { ArenaId } from './scene/arenas/types.ts'
 import { mirrorBout, mirrorEvent, mirrorMatch, mirrorStep } from './scene/mirror.ts'
 
 export type Screen = 'menu' | 'bout' | 'result'
-export type Mode = 'free' | 'tournament' | 'net'
+/** Откуда поединок: от этого зависит, что показать после него и что значит «ещё раз». */
+export type FightKind = 'free' | 'tournament' | 'challenge'
+export type Mode = FightKind | 'net'
 
 /** Поединок против соперника под управлением игры. */
 export interface Fight {
+  /** `challenge` — одна схватка: «ещё раз» повторяет её же, с тем же `seed` и предупреждениями. */
+  kind: FightKind
   /** [свой, соперник]. */
   fighters: [FighterId, FighterId]
   level: Level
@@ -19,24 +23,16 @@ export interface Fight {
   stage?: Stage
   /** Арена этого поединка; без неё — та, что выбрана в меню. */
   arena?: ArenaId
-  /** Счёт, с которого продолжается поединок: [свой, соперника]. */
-  score?: [number, number]
-  /** При равенстве после трёх схваток идут дополнительные. */
-  untilWinner?: boolean
-  /** Предупреждения, с которыми продолжается поединок: [свои, соперника]. */
-  warnings?: [number, number]
+  /** Поединок, который продолжается; без него — новый. Целиком: счёта мало, ничьи видны только по числу схваток. */
+  match?: MatchState
   /** Seed схватки; без него идёт по порядку. */
   seed?: number
   /** Уже выигранные схватки этого поединка: из них и новых выбирается лучшая. */
   wins?: BoutRecord[]
-  /** Одиночная схватка (вызов): «ещё раз» повторяет её же — с тем же `seed` и предупреждениями. */
-  single?: boolean
   /** Схватка началась: прозвучало «Чэ!» или кто-то его опередил. Может вызываться не раз. */
   onStart?: () => void
   /** Итог каждой схватки. */
   onBout?: (match: MatchState, bout: BoutState) => void
-  /** Итог поединка; с ним поединок считается турнирным. */
-  onMatch?: (match: MatchState) => void
 }
 
 /**
@@ -84,7 +80,6 @@ export interface Snapshot {
   /** Самая быстрая выигранная схватка поединка; по сети всегда null. */
   best: BoutRecord | null
   stage: Stage | null
-  single: boolean
 }
 
 const RESULT_DELAY = 1.4
@@ -97,7 +92,7 @@ export class Game {
   onFrame: ((s: BoutState, dt: number) => void) | null = null
   onEvents = new Set<(e: BoutEvent, s: BoutState) => void>()
 
-  private fight: Fight = { fighters: ['ayaal', 'dyuluur'], level: 'easy' }
+  private fight: Fight = { kind: 'free', fighters: ['ayaal', 'dyuluur'], level: 'easy' }
   private remote: Remote | null = null
   private screen: Screen = 'menu'
   private seed = (Math.random() * 2 ** 31) | 0
@@ -146,7 +141,7 @@ export class Game {
 
   /** Свободный бой с уже выбранными бойцами. */
   start(level: Level = this.fight.level): void {
-    this.play({ fighters: this.fight.fighters, level })
+    this.play({ kind: 'free', fighters: this.fight.fighters, level })
   }
 
   play(fight: Fight): void {
@@ -154,12 +149,8 @@ export class Game {
     this.fight = fight
     this.fighters = fight.fighters
     this.wins = [...(fight.wins ?? [])]
-    this.match = createMatch(fight.untilWinner)
-    if (fight.score) {
-      this.match.score = [...fight.score]
-      this.match.round = fight.score[0] + fight.score[1]
-    }
-    if (fight.warnings) this.match.warnings = [...fight.warnings]
+    // Копия: счёт меняется на месте, а вызов начинается заново из того же `fight`.
+    this.match = structuredClone(fight.match ?? createMatch())
     // `begin` прибавляет шаг перед схваткой.
     if (fight.seed !== undefined) this.seed = (fight.seed - SEED_STEP) | 0
     this.begin()
@@ -183,12 +174,12 @@ export class Game {
       this.remote.next?.()
       return
     }
-    if (this.fight.single) {
+    if (this.fight.kind === 'challenge') {
       this.play(this.fight)
       return
     }
     if (this.match.over) {
-      this.match = createMatch(this.fight.untilWinner)
+      this.match = createMatch(this.match.untilWinner)
       this.wins = []
     }
     this.begin()
@@ -261,11 +252,8 @@ export class Game {
       if (e.type === 'end') {
         recordBout(this.match, this.bout)
         if (this.bout.winner === 0) this.wins.push({ ...this.opening, ms: Math.round(this.bout.t * 1000) })
-        const { onBout, onMatch } = this.fight
-        const match = { ...this.match }
         this.publish()
-        onBout?.(match, this.bout)
-        if (match.over) onMatch?.(match)
+        this.fight.onBout?.({ ...this.match }, this.bout)
       }
     }
   }
@@ -301,7 +289,7 @@ export class Game {
     this.snapshot = {
       screen: this.screen,
       paused: this.loop.paused,
-      mode: remote ? 'net' : this.fight.onMatch ? 'tournament' : 'free',
+      mode: remote ? 'net' : this.fight.kind,
       level: this.fight.level,
       match: remote && remote.side === 1 ? mirrorMatch(match) : { ...match },
       bout: this.bout,
@@ -309,7 +297,6 @@ export class Game {
       arena: this.screen === 'menu' ? null : (remote ? remote.arena : this.fight.arena) ?? null,
       best: remote ? null : bestBout(this.wins),
       stage: remote ? null : this.fight.stage ?? null,
-      single: !remote && !!this.fight.single,
     }
     for (const fn of this.listeners) fn()
   }

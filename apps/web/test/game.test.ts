@@ -24,7 +24,7 @@ function win(game: Game, winner: Side): void {
 describe('свободный бой и турнир', () => {
   it('берёт характеристики выбранных бойцов', () => {
     const game = new Game()
-    game.play({ fighters: ['dyuluur', 'sardaana'], level: 'normal', arena: 'ysyakh' })
+    game.play({ kind: 'free', fighters: ['dyuluur', 'sardaana'], level: 'normal', arena: 'ysyakh' })
     expect(snap(game).bout.fighters[0].stats).toEqual(FIGHTERS.dyuluur.stats)
     expect(snap(game).bout.fighters[1].stats).toEqual(FIGHTERS.sardaana.stats)
     expect(snap(game)).toMatchObject({ fighters: ['dyuluur', 'sardaana'], arena: 'ysyakh', mode: 'free', level: 'normal' })
@@ -32,29 +32,27 @@ describe('свободный бой и турнир', () => {
 
   it('start после выбора оставляет бойцов и забывает турнир', () => {
     const game = new Game()
-    game.play({ fighters: ['dyuluur', 'ayaal'], level: 'hard', arena: 'gym', onMatch: () => {} })
+    game.play({ kind: 'tournament', fighters: ['dyuluur', 'ayaal'], level: 'hard', arena: 'gym' })
     expect(snap(game).mode).toBe('tournament')
     game.start('easy')
     expect(snap(game)).toMatchObject({ fighters: ['dyuluur', 'ayaal'], mode: 'free', level: 'easy', arena: null })
   })
 
-  it('отдаёт итог каждой схватки и поединка, продолжая со стартового счёта', () => {
+  it('отдаёт итог каждой схватки, продолжая со стартового счёта', () => {
     const bouts: MatchState[] = []
-    const onMatch = vi.fn()
     const game = new Game()
     game.play({
-      fighters: ['ayaal', 'dyuluur'], level: 'easy', stage: 'final', score: [1, 1], untilWinner: true,
-      onBout: (m) => bouts.push(m), onMatch,
+      kind: 'tournament', fighters: ['ayaal', 'dyuluur'], level: 'easy', stage: 'final',
+      match: { ...createMatch(true), score: [1, 1], round: 2 }, onBout: (m) => bouts.push(m),
     })
     expect(snap(game).match).toMatchObject({ score: [1, 1], round: 2, untilWinner: true })
     win(game, 0)
-    expect(bouts).toHaveLength(1)
-    expect(onMatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: [2, 1], winner: 0, over: true }))
+    expect(bouts).toEqual([expect.objectContaining({ score: [2, 1], winner: 0, over: true })])
   })
 
   it('после конца схватки паузы нет: «Сдаться» отдало бы уже следующий поединок', () => {
     const game = new Game()
-    game.play({ fighters: ['ayaal', 'dyuluur'], level: 'easy' })
+    game.play({ kind: 'free', fighters: ['ayaal', 'dyuluur'], level: 'easy' })
     run(game, () => snap(game).bout.phase === 'live')
     snap(game).bout.fighters[1].grip = 0
     run(game, () => snap(game).bout.phase === 'over')
@@ -63,9 +61,21 @@ describe('свободный бой и турнир', () => {
     run(game, () => snap(game).screen === 'result')
   })
 
+  it('финал 1:0 с двумя ничьими закончен: число схваток приходит вместе со счётом', () => {
+    const game = new Game()
+    const match: MatchState = { ...createMatch(true), score: [1, 0], round: 2 }
+    game.play({ kind: 'tournament', fighters: ['ayaal', 'dyuluur'], level: 'easy', match })
+    run(game, () => snap(game).bout.phase === 'live')
+    snap(game).bout.fighters[0].grip = 0
+    snap(game).bout.fighters[1].grip = 0
+    run(game, () => snap(game).screen === 'result')
+    expect(snap(game).match).toMatchObject({ score: [1, 0], round: 3, over: true, winner: 0 })
+    expect(match).toMatchObject({ score: [1, 0], round: 2 }) // переданный объект не изменился
+  })
+
   it('«до победителя»: после трёх схваток при равенстве играется ещё одна', () => {
     const game = new Game()
-    game.play({ fighters: ['ayaal', 'dyuluur'], level: 'easy', score: [1, 1], untilWinner: true })
+    game.play({ kind: 'tournament', fighters: ['ayaal', 'dyuluur'], level: 'easy', match: { ...createMatch(true), score: [1, 1], round: 2 } })
     run(game, () => snap(game).bout.phase === 'live')
     snap(game).bout.fighters[0].grip = 0
     snap(game).bout.fighters[1].grip = 0
@@ -75,7 +85,8 @@ describe('свободный бой и турнир', () => {
 })
 
 describe('одиночная схватка', () => {
-  const fight = { fighters: ['keskil', 'ivan'] as [FighterId, FighterId], level: 'normal' as const, seed: 77, warnings: [1, 0] as [number, number], single: true }
+  const fight = { fighters: ['keskil', 'ivan'] as [FighterId, FighterId], level: 'normal' as const, seed: 77, kind: 'challenge' as const,
+    match: { ...createMatch(), warnings: [1, 0] as [number, number] } }
 
   it('«ещё раз» повторяет ту же схватку', () => {
     const game = new Game()
@@ -84,7 +95,7 @@ describe('одиночная схватка', () => {
     win(game, 1)
     game.nextBout()
     expect(hashBout(snap(game).bout)).toBe(first)
-    expect(snap(game)).toMatchObject({ single: true, match: { score: [0, 0] } })
+    expect(snap(game)).toMatchObject({ mode: 'challenge', match: { score: [0, 0] } })
   })
 
   it('запись победы повторяет условия схватки', () => {
@@ -97,7 +108,7 @@ describe('одиночная схватка', () => {
 })
 
 describe('лучшая победа поединка', () => {
-  const fight = { fighters: ['keskil', 'ivan'] as [FighterId, FighterId], level: 'easy' as const }
+  const fight = { kind: 'free' as const, fighters: ['keskil', 'ivan'] as [FighterId, FighterId], level: 'easy' as const }
   /** Выигрывает схватку не раньше `t` секунд после «Чэ!». */
   const winAt = (game: Game, t: number) => {
     run(game, () => snap(game).bout.phase === 'live' && snap(game).bout.t >= t)
@@ -132,7 +143,7 @@ describe('лучшая победа поединка', () => {
     win(game, 0)
     const { remote, sim } = fakeRemote(0)
     game.watch(remote)
-    expect(snap(game)).toMatchObject({ best: null, stage: null, single: false })
+    expect(snap(game)).toMatchObject({ best: null, stage: null, mode: 'net' })
     run(game, () => snap(game).bout.phase === 'live')
     sim().fighters[1].grip = 0
     run(game, () => snap(game).screen === 'result')
@@ -141,8 +152,8 @@ describe('лучшая победа поединка', () => {
 
   it('снимок говорит о стадии турнира', () => {
     const game = new Game()
-    game.play({ ...fight, stage: 'final' })
-    expect(snap(game)).toMatchObject({ stage: 'final', single: false })
+    game.play({ ...fight, kind: 'tournament', stage: 'final' })
+    expect(snap(game)).toMatchObject({ stage: 'final', mode: 'tournament' })
   })
 })
 

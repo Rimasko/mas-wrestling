@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { FIGHTER_IDS, FIGHTERS } from 'bout'
+import { createMatch, FIGHTER_IDS, FIGHTERS } from 'bout'
 import type { FighterId, Level } from 'bout'
 import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES, playable } from 'tournament'
 import type { Account } from '../account.ts'
@@ -185,8 +185,8 @@ export function App({ game, career, account, resumed }: {
   const accept = (c: Challenge) => {
     setPage('menu')
     const fight: Fight = {
-      fighters: [c.me, c.opp], level: c.level, stage: c.stage ?? undefined, arena: c.arena,
-      seed: c.seed, warnings: c.warnings, single: true,
+      kind: 'challenge', fighters: [c.me, c.opp], level: c.level, stage: c.stage ?? undefined, arena: c.arena,
+      seed: c.seed, match: { ...createMatch(), warnings: c.warnings },
     }
     setIntro({ step: helpSeen() ? 'versus' : 'help', fight, subtitle: challengeLabel(c, __MAS_VERSION__) })
   }
@@ -397,7 +397,7 @@ export function App({ game, career, account, resumed }: {
   /** Готовая картинка победы: рисуется заранее, пока игрок смотрит на итог. */
   const [card, setCard] = useState<{ file: File; url: string } | null>(null)
   const [shareSheet, setShareSheet] = useState(false)
-  const answer = screen === 'result' && snapshot.single && challenge
+  const answer = screen === 'result' && mode === 'challenge' && challenge
     ? verdict(challenge, bout.winner, Math.round(bout.t * 1000), __MAS_VERSION__) : null
   /** Обогнали вызов — можно бросить свой. */
   const outran = answer === 'faster' || answer === 'incomparable'
@@ -522,18 +522,18 @@ export function App({ game, career, account, resumed }: {
       {inMenu && !intro && page === 'select' && (
         <Select
           pair={pair} setPair={choosePair} unlocked={unlocked} beaten={beaten} level={level} setLevel={chooseLevel} arena={arena} setArena={chooseArena}
-          onReady={() => start({ fighters: pair, level })} onBack={() => setPage('menu')}
+          onReady={() => start({ kind: 'free', fighters: pair, level })} onBack={() => setPage('menu')}
         />
       )}
       {inMenu && intro?.step === 'help' && (
-        <Help single={intro.fight.single} onBack={backFromIntro} onDone={() => { save('help', 'seen'); setIntro({ ...intro, step: 'versus' }) }} />
+        <Help single={intro.fight.kind === 'challenge'} onBack={backFromIntro} onDone={() => { save('help', 'seen'); setIntro({ ...intro, step: 'versus' }) }} />
       )}
       {inMenu && intro?.step === 'versus' && (
         // Новая ссылка во время «против» — новый отсчёт: прежний начал бы старый бой.
         <Versus key={intro.subtitle + JSON.stringify(intro.fight)} pair={intro.fight.fighters} subtitle={intro.subtitle} held={held} onDone={() => launch(intro.fight)} />
       )}
 
-      {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? tournamentResult() : snapshot.single && challenge ? (
+      {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? tournamentResult() : mode === 'challenge' && challenge ? (
         <ChallengeResult
           challenge={challenge} match={match} bout={bout} fighters={fighters} onShare={share}
           onAgain={() => game.nextBout()} onMenu={() => leave('menu')}
