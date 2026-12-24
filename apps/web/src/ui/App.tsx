@@ -15,8 +15,6 @@ import { ARENAS } from '../scene/arenas/index.ts'
 import type { ArenaId } from '../scene/arenas/index.ts'
 import { hasModel } from '../scene/roster.ts'
 import type { Quality } from '../scene/view.ts'
-import { drawCard, victory } from '../share/card.ts'
-import { createSharer } from '../share/send.ts'
 import { Hud } from './Hud.tsx'
 import { NetStatus } from './NetStatus.tsx'
 import { Pad } from './Pad.tsx'
@@ -46,6 +44,7 @@ import { Versus } from './screens/Versus.tsx'
 import { cupTitle, points, STAGE_NAMES } from './text.ts'
 import { useInterrupts } from './useInterrupts.ts'
 import { clearHash, useRoom } from './useRoom.ts'
+import { useShare } from './useShare.ts'
 import { useStage } from './useStage.ts'
 
 /** Страницы меню; бой, пауза и итог идут от состояния игры. */
@@ -353,38 +352,12 @@ export function App({ game, career, account, resumed }: {
     )
   }
 
-  /** Готовая картинка победы: рисуется заранее, пока игрок смотрит на итог. */
-  const [card, setCard] = useState<{ file: File; url: string } | null>(null)
-  const [shareSheet, setShareSheet] = useState(false)
   const answer = screen === 'result' && mode === 'challenge' && challenge
     ? verdict(challenge, bout.winner, Math.round(bout.t * 1000), RULES) : null
   /** Обогнали вызов — можно бросить свой. */
   const outran = answer === 'faster' || answer === 'incomparable'
   const won = screen === 'result' && (outran || (match.over && match.winner === 0))
-  useEffect(() => {
-    if (!won) return
-    let live = true
-    const { card, url } = victory(snapshot, {
-      arena: fightArena ?? arena, name: me?.nickname ?? name,
-      base: location.href.split(/[?#]/)[0]!, host: location.host,
-    }, outran)!
-    void drawCard(card).then(
-      (blob) => { if (live) setCard({ file: new File([blob], 'mas.png', { type: 'image/png' }), url }) },
-      () => {}, // Не нарисовалась — место под кнопку так и останется пустым.
-    )
-    return () => {
-      live = false
-      setCard(null)
-      setShareSheet(false)
-    }
-  }, [won])
-  const shownCard = useRef(card)
-  shownCard.current = card
-  const [sharer] = useState(() => createSharer<NonNullable<typeof card>>(
-    () => shownCard.current, () => counter.shared(), () => setShareSheet(true),
-  ))
-  // `null` держит под кнопку место, пока картинка рисуется.
-  const share = !won ? undefined : card ? () => sharer(card) : null
+  const { share, sheet, close: closeSheet } = useShare(snapshot, { won, outran, arena: fightArena ?? arena, name: me?.nickname ?? name })
 
   const backFromIntro = () => {
     setIntro(null)
@@ -395,7 +368,7 @@ export function App({ game, career, account, resumed }: {
   const escape = useRef(() => {})
   escape.current = () => {
     if (question) setQuestion(null)
-    else if (shareSheet) setShareSheet(false)
+    else if (sheet) closeSheet()
     else if (screen === 'bout') {
       if (mode === 'net') askLeave()
       else if (pauseSettings) setPauseSettings(false)
@@ -500,7 +473,7 @@ export function App({ game, career, account, resumed }: {
       ) : (
         <Result match={match} bout={bout} fighters={fighters} onNext={() => game.nextBout()} onMenu={() => game.toMenu()} onShare={share} />
       ))}
-      {shareSheet && card && <ShareSheet image={card.file} url={card.url} onClose={() => setShareSheet(false)} />}
+      {sheet && <ShareSheet image={sheet.file} url={sheet.url} onClose={closeSheet} />}
       {paused && !pauseSettings && (
         <Pause
           onResume={() => game.resume()} onSettings={() => setPauseSettings(true)}
