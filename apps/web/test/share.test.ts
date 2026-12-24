@@ -33,6 +33,13 @@ describe('карточка победы', () => {
       me: 'keskil', opp: 'ivan', level: 'normal', stage: null, arena: 'ysyakh', seed: 7, warnings: [0, 1], ms: 14230, name: 'Нина',
     })
   })
+  it('обогнанный вызов: поединок не кончен, счёта нет, а новый вызов есть', () => {
+    const single = { ...won, match: { ...createMatch(), score: [1, 0] as [number, number] } }
+    expect(victory(single, here)).toBeNull()
+    const v = victory(single, here, true)!
+    expect(v.card).toMatchObject({ score: null, ms: 14230 })
+    expect(parseChallenge(new URL(v.url).hash)).toMatchObject({ me: 'keskil', ms: 14230, seed: 7 })
+  })
   it('по сети и без лучшей схватки — ни времени, ни вызова', () => {
     for (const s of [{ ...won, mode: 'net' as const }, { ...won, best: null }]) {
       const v = victory(s, here)!

@@ -23,7 +23,7 @@ if (login) {
 }
 void account.init(login)
 if (import.meta.env.DEV) {
-  Object.assign(window, { __mas: { state: () => game.getSnapshot().bout, setSeed: (n: number) => game.setSeed(n), game } })
+  Object.assign(window, { __mas: { state: () => game.getSnapshot().bout, setSeed: (n: number) => game.setSeed(n), game, version: __MAS_VERSION__ } })
 }
 // Перезагрузили страницу из комнаты: входим обратно до сцены и моделей — сервер держит место
 // всего 10 секунд, а они на слабом телефоне могут занять главный поток дольше.

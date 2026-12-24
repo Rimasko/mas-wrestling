@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestBout, challengeHash, cleanName, parseChallenge, seconds, shareUrl, verdict } from '../src/challenge.ts'
+import { bestBout, challengeHash, challengeLabel, cleanName, parseChallenge, seconds, shareUrl, verdict, verdictTitle } from '../src/challenge.ts'
 import type { Challenge } from '../src/challenge.ts'
 
 const C: Challenge = { me: 'keskil', opp: 'ivan', level: 'normal', stage: null, arena: 'ysyakh', seed: -5, warnings: [1, 0], ms: 14230, version: '0123456789abcdef', name: 'Айта.л' }
@@ -59,5 +59,27 @@ describe('ссылка-вызов', () => {
     expect([verdict(C, 0, 12000, v), verdict(C, 0, 14249, v), verdict(C, 0, 16000, v), verdict(C, 1, 5000, v), verdict(C, null, 60000, v), verdict(C, 0, 1000, 'f'.repeat(16))])
       .toEqual(['faster', 'same', 'slower', 'lost', 'draw', 'incomparable'])
     expect(seconds(14230)).toBe('14,2')
+  })
+})
+
+describe('подписи вызова', () => {
+  const c: Challenge = {
+    me: 'keskil', opp: 'ivan', level: 'easy', stage: null, arena: 'gym',
+    seed: 5, warnings: [0, 0], ms: 14200, version: '0123456789abcdef', name: 'Нина',
+  }
+
+  it('на «против»: с именем, без имени и при другой версии правил', () => {
+    expect(challengeLabel(c, c.version)).toBe('Вызов от Нина: быстрее 14,2 с')
+    expect(challengeLabel({ ...c, name: '' }, c.version)).toBe('Вызов: быстрее 14,2 с')
+    expect(challengeLabel(c, 'f'.repeat(16))).toBe('Вызов от Нина: правила обновились, время не сравнить')
+  })
+  it('заголовок итога', () => {
+    expect([
+      verdictTitle('faster', 12000, c), verdictTitle('same', 14200, c), verdictTitle('slower', 16000, c),
+      verdictTitle('lost', 9000, c), verdictTitle('draw', 9000, c), verdictTitle('incomparable', 9000, c),
+    ]).toEqual([
+      'Быстрее: 12,0 против 14,2', 'Столько же: 14,2 против 14,2', 'Медленнее: 16,0 против 14,2',
+      'Схватка проиграна', 'Никто не победил', 'Правила обновились, время не сравнить',
+    ])
   })
 })

@@ -87,3 +87,24 @@ export function verdict(c: Challenge, winner: Side | null, ms: number, version: 
   const diff = tenths(ms) - tenths(c.ms)
   return diff < 0 ? 'faster' : diff > 0 ? 'slower' : 'same'
 }
+
+const OUTDATED = 'правила обновились, время не сравнить'
+
+/** Подпись на «против». */
+export function challengeLabel(c: Challenge, version: string): string {
+  const from = c.name ? `Вызов от ${c.name}` : 'Вызов'
+  return c.version === version ? `${from}: быстрее ${seconds(c.ms)} с` : `${from}: ${OUTDATED}`
+}
+
+/** Заголовок итога схватки по вызову. */
+export function verdictTitle(v: Verdict, ms: number, c: Challenge): string {
+  const versus = `${seconds(ms)} против ${seconds(c.ms)}`
+  return {
+    faster: `Быстрее: ${versus}`,
+    same: `Столько же: ${versus}`,
+    slower: `Медленнее: ${versus}`,
+    lost: 'Схватка проиграна',
+    draw: 'Никто не победил',
+    incomparable: `${OUTDATED[0]!.toUpperCase()}${OUTDATED.slice(1)}`,
+  }[v]
+}

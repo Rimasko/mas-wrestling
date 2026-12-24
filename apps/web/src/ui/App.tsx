@@ -5,6 +5,8 @@ import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES, playable } from 'tour
 import type { Account } from '../account.ts'
 import { ApiError, createRoom } from '../api.ts'
 import type { Career } from '../career.ts'
+import { challengeLabel, parseChallenge, verdict } from '../challenge.ts'
+import type { Challenge } from '../challenge.ts'
 import { counter } from '../counter.ts'
 import type { Fight, Game } from '../game.ts'
 import { bindKeyboard } from '../input/keyboard.ts'
@@ -26,6 +28,7 @@ import { Award } from './screens/Award.tsx'
 import { Board } from './screens/Board.tsx'
 import type { BoardTab } from './screens/Board.tsx'
 import { Bracket } from './screens/Bracket.tsx'
+import { ChallengeResult } from './screens/ChallengeResult.tsx'
 import { Confirm } from './screens/Confirm.tsx'
 import type { Question } from './screens/Confirm.tsx'
 import { Help } from './screens/Help.tsx'
@@ -91,6 +94,8 @@ export function App({ game, career, account, resumed }: {
   const { config, me, notice: accountNotice } = useSyncExternalStore(account.subscribe, account.getSnapshot)
   const [invite, setInvite] = useState<Invite | null>(() => parseRoomHash(location.hash))
   const [room, setRoom] = useState(resumed)
+  /** Вызов из ссылки: ждёт на заставке, идёт или показан на итоге. */
+  const [challenge, setChallenge] = useState(() => parseChallenge(location.hash))
   const online = useSyncExternalStore(room?.subscribe ?? NO_ROOM, () => room?.getSnapshot() ?? null)
   const [name, setName] = useState(savedName)
   const [openRoom, setOpenRoom] = useState(savedOpen)
@@ -131,6 +136,11 @@ export function App({ game, career, account, resumed }: {
   }
 
   const clearHash = () => history.replaceState(null, '', location.pathname + location.search)
+  /** Вышли из вызова: перезагрузка не должна начинать его снова. */
+  const dropChallenge = () => {
+    setChallenge(null)
+    if (location.hash.startsWith('#vs=')) clearHash()
+  }
   const joinRoom = (target: Invite, fighter: FighterId) => {
     history.replaceState(null, '', roomHash(target))
     setInvite(target)
@@ -169,20 +179,48 @@ export function App({ game, career, account, resumed }: {
     setRoomError('fighter')
   }, [online?.error])
 
-  // Открыли ссылку или вставили её в эту же вкладку.
-  useEffect(() => {
-    const follow = () => {
-      const next = parseRoomHash(location.hash)
-      if (!next || game.getSnapshot().screen !== 'menu') return
-      setInvite(next)
-      setPage((p) => (p === 'splash' ? p : 'online'))
+  /** Вызов ведёт мимо меню сразу в бой. Боец — тот, что в ссылке, даже если он ещё не открыт. */
+  const accept = (c: Challenge) => {
+    setPage('menu')
+    const fight: Fight = {
+      fighters: [c.me, c.opp], level: c.level, stage: c.stage ?? undefined, arena: c.arena,
+      seed: c.seed, warnings: c.warnings, single: true,
     }
-    window.addEventListener('hashchange', follow)
-    return () => window.removeEventListener('hashchange', follow)
-  }, [game])
+    setIntro({ step: helpSeen() ? 'versus' : 'help', fight, subtitle: challengeLabel(c, __MAS_VERSION__) })
+  }
+  useEffect(() => { if (challenge) counter.challengeOpened() }, [challenge])
+
+  // Открыли ссылку или вставили её в эту же вкладку.
+  const follow = useRef(() => {})
+  follow.current = () => {
+    if (game.getSnapshot().screen !== 'menu') return
+    const vs = parseChallenge(location.hash)
+    if (vs) {
+      room?.leave()
+      setRoom(null)
+      setInvite(null)
+      setChallenge(vs)
+      if (page !== 'splash') accept(vs)
+      return
+    }
+    const next = parseRoomHash(location.hash)
+    if (!next) return
+    if (challenge) {
+      setChallenge(null)
+      setIntro(null)
+    }
+    setInvite(next)
+    setPage((p) => (p === 'splash' ? p : 'online'))
+  }
+  useEffect(() => {
+    const onHash = () => follow.current()
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
   const enter = () => {
     // Вернулся от провайдера ни с чем: в меню он бы этого не заметил.
     if (canEnter && accountNotice) return open('login')
+    if (challenge) return accept(challenge)
     setPage(invite ? 'online' : 'menu')
   }
   if (import.meta.env.DEV) Object.assign((window as unknown as { __mas: object }).__mas ?? {}, { room: () => room })
@@ -239,6 +277,7 @@ export function App({ game, career, account, resumed }: {
 
   /** Уйти из боя на страницу меню. */
   const leave = (to: Page) => {
+    dropChallenge()
     game.resume()
     game.toMenu()
     setPage(to)
@@ -356,14 +395,18 @@ export function App({ game, career, account, resumed }: {
   /** Готовая картинка победы: рисуется заранее, пока игрок смотрит на итог. */
   const [card, setCard] = useState<{ file: File; url: string } | null>(null)
   const [shareSheet, setShareSheet] = useState(false)
-  const won = screen === 'result' && match.over && match.winner === 0
+  const answer = screen === 'result' && snapshot.single && challenge
+    ? verdict(challenge, bout.winner, Math.round(bout.t * 1000), __MAS_VERSION__) : null
+  /** Обогнали вызов — можно бросить свой. */
+  const outran = answer === 'faster' || answer === 'incomparable'
+  const won = screen === 'result' && (outran || (match.over && match.winner === 0))
   useEffect(() => {
     if (!won) return
     let live = true
     const { card, url } = victory(snapshot, {
       arena: fightArena ?? arena, name: me?.nickname ?? name,
       base: location.href.split(/[?#]/)[0]!, host: location.host,
-    })!
+    }, outran)!
     void drawCard(card).then(
       (blob) => { if (live) setCard({ file: new File([blob], 'mas.png', { type: 'image/png' }), url }) },
       () => {}, // Не нарисовалась — кнопки просто нет.
@@ -379,6 +422,11 @@ export function App({ game, career, account, resumed }: {
     void send(card.file, card.url).then((sent) => { if (sent === 'fallback') setShareSheet(true) })
   } : undefined
 
+  const backFromIntro = () => {
+    setIntro(null)
+    dropChallenge()
+  }
+
   // Escape: шаг назад в меню, в бою — пауза и обратно.
   const escape = useRef(() => {})
   escape.current = () => {
@@ -390,7 +438,7 @@ export function App({ game, career, account, resumed }: {
       else if (paused) game.resume()
       else game.pause()
     } else if (inMenu) {
-      if (intro) setIntro(null)
+      if (intro) backFromIntro()
       else if (page === 'online') leaveRoom()
       else if (page === 'login' || page === 'privacy') setPage(back)
       else if (page !== 'splash') setPage('menu')
@@ -473,13 +521,18 @@ export function App({ game, career, account, resumed }: {
         />
       )}
       {inMenu && intro?.step === 'help' && (
-        <Help onBack={() => setIntro(null)} onDone={() => { save('help', 'seen'); setIntro({ ...intro, step: 'versus' }) }} />
+        <Help onBack={backFromIntro} onDone={() => { save('help', 'seen'); setIntro({ ...intro, step: 'versus' }) }} />
       )}
       {inMenu && intro?.step === 'versus' && (
         <Versus pair={intro.fight.fighters} subtitle={intro.subtitle} held={held} onDone={() => launch(intro.fight)} />
       )}
 
-      {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? tournamentResult() : (
+      {screen === 'result' && (mode === 'net' ? netResult() : mode === 'tournament' ? tournamentResult() : snapshot.single && challenge ? (
+        <ChallengeResult
+          challenge={challenge} match={match} bout={bout} fighters={fighters} onShare={share}
+          onAgain={() => game.nextBout()} onMenu={() => leave('menu')}
+        />
+      ) : (
         <Result match={match} bout={bout} fighters={fighters} onNext={() => game.nextBout()} onMenu={() => game.toMenu()} onShare={share} />
       ))}
       {shareSheet && card && <ShareSheet image={card.file} url={card.url} onClose={() => setShareSheet(false)} />}

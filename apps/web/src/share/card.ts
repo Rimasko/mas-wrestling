@@ -20,18 +20,20 @@ export interface CardData {
 
 /**
  * Что показать и куда позвать после выигранного поединка; `null` — делиться нечем.
- * По сети вызова нет: живого соперника не повторить.
+ * По сети вызова нет: живого соперника не повторить. `beaten` — выигран чужой вызов: там одна
+ * схватка, поэтому поединок не кончается и счёта на картинке нет.
  */
 export function victory(
   s: Pick<Snapshot, 'screen' | 'mode' | 'match' | 'fighters' | 'level' | 'stage' | 'best'>,
   here: { arena: ArenaId; name: string; base: string; host: string },
+  beaten = false,
 ): { card: CardData; url: string } | null {
-  if (s.screen !== 'result' || !s.match.over || s.match.winner !== 0) return null
+  if (s.screen !== 'result' || !(beaten || (s.match.over && s.match.winner === 0))) return null
   const [me, opp] = s.fighters
   const best = s.mode === 'net' ? null : s.best
   const name = cleanName(here.name)
   return {
-    card: { fighter: me, opponent: opp, score: [...s.match.score], name, ms: best?.ms ?? null, host: here.host },
+    card: { fighter: me, opponent: opp, score: beaten ? null : [...s.match.score], name, ms: best?.ms ?? null, host: here.host },
     url: shareUrl(here.base, best && { ...best, me, opp, level: s.level, stage: s.stage, arena: here.arena, name, version: __MAS_VERSION__ }),
   }
 }
