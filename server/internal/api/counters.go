@@ -20,7 +20,7 @@ const (
 )
 
 // Порядок здесь — порядок столбцов отчёта.
-var events = []string{"open", "loaded", "bout1_start", "bout1_end", "match1_end", "bout2_start", "return1", "return7", "share", "challenge_open"}
+var events = []string{"open", "loaded", "bout1_start", "bout1_end", "match1_end", "bout2_start", "return1", "return7", "share", "challenge_open", "desync", "crash"}
 
 var tagPattern = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 

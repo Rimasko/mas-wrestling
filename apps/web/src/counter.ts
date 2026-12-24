@@ -5,7 +5,7 @@ import type { Game } from './game.ts'
  * суммы, поэтому «не больше раза на браузер» помнит сам браузер. Любая неполадка выключает
  * счётчик молча: игре он мешать не должен.
  */
-export const EVENTS = ['open', 'loaded', 'bout1_start', 'bout1_end', 'match1_end', 'bout2_start', 'return1', 'return7', 'share', 'challenge_open'] as const
+export const EVENTS = ['open', 'loaded', 'bout1_start', 'bout1_end', 'match1_end', 'bout2_start', 'return1', 'return7', 'share', 'challenge_open', 'desync', 'crash'] as const
 export type CounterEvent = (typeof EVENTS)[number]
 
 export interface CounterBody {
@@ -28,6 +28,10 @@ export interface Counter {
   shared(): void
   /** Открыли вызов по ссылке. */
   challengeOpened(): void
+  /** Бой по сети разошёлся на двух устройствах. */
+  desynced(): void
+  /** Игра сломалась. Уходит только сам факт, без текста ошибки. */
+  crashed(): void
   /** Вкладку снова видно: за это время мог начаться новый день. */
   wake(): void
   watch(game: Pick<Game, 'onEvents' | 'subscribe' | 'getSnapshot'>): void
@@ -160,6 +164,8 @@ export function createCounter({ storage, now, send }: CounterDeps): Counter {
     loaded: () => add('loaded'),
     shared: () => add('share'),
     challengeOpened: () => add('challenge_open'),
+    desynced: () => add('desync'),
+    crashed: () => add('crash'),
     wake: check,
     watch(game) {
       game.onEvents.add((e) => {
@@ -177,6 +183,9 @@ export function createCounter({ storage, now, send }: CounterDeps): Counter {
     },
   }
 }
+
+/** Ошибка из файлов игры, а не из расширения браузера. */
+export const isOwnError = (filename: string, origin: string): boolean => filename.startsWith(`${origin}/`)
 
 /** Достаёт метку и убирает `from` из адреса; null — параметра не было. */
 export function takeTag(url: URL): string | null {

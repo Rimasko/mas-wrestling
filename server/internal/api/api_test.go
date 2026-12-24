@@ -515,14 +515,14 @@ func TestEventsAndStats(t *testing.T) {
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(res.Body)
-	want := "cohort\ttag\topen\tloaded\tbout1_start\tbout1_end\tmatch1_end\tbout2_start\treturn1\treturn7\tshare\tchallenge_open\n" +
-		day(0) + "\treel\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\n"
+	want := "cohort\ttag\topen\tloaded\tbout1_start\tbout1_end\tmatch1_end\tbout2_start\treturn1\treturn7\tshare\tchallenge_open\tdesync\tcrash\n" +
+		day(0) + "\treel\t1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n"
 	if res.StatusCode != 200 || string(raw) != want {
 		t.Fatalf("%d %q", res.StatusCode, raw)
 	}
 	// Все события разом: предел на запрос растёт вместе со списком.
 	s.want(204, "POST", "/api/events", body(day(0), "",
-		`"open","loaded","bout1_start","bout1_end","match1_end","bout2_start","return1","return7","share","challenge_open"`))
+		`"open","loaded","bout1_start","bout1_end","match1_end","bout2_start","return1","return7","share","challenge_open","desync","crash"`))
 }
 
 // Обработчик — единственная проверка перед базой, поэтому края окна и пределы — отдельно.

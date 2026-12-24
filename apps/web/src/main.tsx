@@ -31,6 +31,13 @@ if (import.meta.env.DEV) {
 const invite = parseRoomHash(location.hash)
 const saved = invite && savedRoom(invite.room, tabStorage())
 const resumed = saved ? connectRoom(game, saved.room, saved.fighter) : null
-const render = () => createRoot(document.getElementById('root')!).render(<App game={game} career={career} account={account} resumed={resumed} />)
+const root = createRoot(document.getElementById('root')!, {
+  // Экран пропал целиком. Свой обработчик заменяет вывод React, поэтому в консоль пишем сами.
+  onUncaughtError: (error, { componentStack }) => {
+    counter.crashed()
+    console.error(error, componentStack)
+  },
+})
+const render = () => root.render(<App game={game} career={career} account={account} resumed={resumed} />)
 if (resumed) void Promise.race([resumed.settled, new Promise((done) => setTimeout(done, 3000))]).then(render)
 else render()

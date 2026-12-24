@@ -8,5 +8,7 @@
   "return1",
   "return7",
   "share",
-  "challenge_open"
+  "challenge_open",
+  "desync",
+  "crash"
 ]

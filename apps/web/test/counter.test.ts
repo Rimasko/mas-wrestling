@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoutEvent, BoutState, Side } from 'bout'
-import { createCounter, takeTag } from '../src/counter.ts'
+import { createCounter, isOwnError, takeTag } from '../src/counter.ts'
 import type { CounterBody } from '../src/counter.ts'
 import { Game } from '../src/game.ts'
 import type { Snapshot } from '../src/game.ts'
@@ -57,6 +57,22 @@ describe('счётчик', () => {
     next.loaded()
     await flush()
     expect(names(sent)).toEqual(['open', 'loaded'])
+  })
+
+  it('падение игры и разошедшийся бой — тоже один раз', async () => {
+    const { counter, sent } = setup()
+    counter.visit(null)
+    for (let i = 0; i < 2; i++) {
+      counter.crashed()
+      counter.desynced()
+    }
+    await flush()
+    expect(names(sent)).toEqual(['open', 'crash', 'desync'])
+  })
+
+  it('чужая ошибка — не наша: расширения браузера падают сами', () => {
+    expect(isOwnError('https://a.b/assets/x.js', 'https://a.b')).toBe(true)
+    for (const file of ['', 'chrome-extension://q/x.js', 'https://a.b.evil/x.js']) expect(isOwnError(file, 'https://a.b'), file).toBe(false)
   })
 
   it('метка только первого визита', async () => {

@@ -181,6 +181,8 @@ export function App({ game, career, account, resumed }: {
     setRoomError('fighter')
   }, [online?.error])
 
+  useEffect(() => { if (online?.desync) counter.desynced() }, [online?.desync])
+
   /** Вызов ведёт мимо меню сразу в бой. Боец — тот, что в ссылке, даже если он ещё не открыт. */
   const accept = (c: Challenge) => {
     setPage('menu')
