@@ -5,7 +5,7 @@ import type { Game } from './game.ts'
  * суммы, поэтому «не больше раза на браузер» помнит сам браузер. Любая неполадка выключает
  * счётчик молча: игре он мешать не должен.
  */
-const EVENTS = ['open', 'loaded', 'bout1_start', 'bout1_end', 'match1_end', 'bout2_start', 'return1', 'return7'] as const
+const EVENTS = ['open', 'loaded', 'bout1_start', 'bout1_end', 'match1_end', 'bout2_start', 'return1', 'return7', 'share', 'challenge_open'] as const
 export type CounterEvent = (typeof EVENTS)[number]
 
 export interface CounterBody {
@@ -24,6 +24,10 @@ export interface Counter {
   /** Начало визита; до него остальные методы молчат. */
   visit(from: string | null): void
   loaded(): void
+  /** Нажали «Поделиться». */
+  shared(): void
+  /** Открыли вызов по ссылке. */
+  challengeOpened(): void
   /** Вкладку снова видно: за это время мог начаться новый день. */
   wake(): void
   watch(game: Pick<Game, 'onEvents' | 'subscribe' | 'getSnapshot'>): void
@@ -154,6 +158,8 @@ export function createCounter({ storage, now, send }: CounterDeps): Counter {
       })
     },
     loaded: () => add('loaded'),
+    shared: () => add('share'),
+    challengeOpened: () => add('challenge_open'),
     wake: check,
     watch(game) {
       game.onEvents.add((e) => {

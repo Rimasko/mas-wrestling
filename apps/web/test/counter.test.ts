@@ -207,6 +207,28 @@ describe('счётчик', () => {
     expect(names(sent)).toEqual(['open', 'bout1_start'])
   })
 
+  it('поделился и открыл вызов — по разу', async () => {
+    const { counter, sent } = setup()
+    counter.visit(null)
+    counter.shared()
+    counter.shared()
+    counter.challengeOpened()
+    counter.challengeOpened()
+    await flush()
+    expect(names(sent)).toEqual(['open', 'share', 'challenge_open'])
+  })
+
+  it('нынешний игрок молчит', async () => {
+    const storage = memory()
+    storage.setItem('mas.help', '1')
+    const { counter, sent } = setup({ storage })
+    counter.visit(null)
+    counter.shared()
+    counter.challengeOpened()
+    await flush()
+    expect(sent).toEqual([])
+  })
+
   it('метка из адреса', () => {
     const tagged = new URL('https://example.test/?from=reel-1&x=2#room=abc')
     expect(takeTag(tagged)).toBe('reel-1')
