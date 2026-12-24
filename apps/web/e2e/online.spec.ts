@@ -12,7 +12,7 @@ import type { Browser, BrowserContext, Page, WebSocketRoute } from '@playwright/
  * Два браузера против настоящего сервера Go на 8787 (туда смотрит прокси Vite). Бой доводится
  * только нажатиями: правка состояния на одной стороне развела бы отпечатки.
  */
-const PORT = 8787
+const PORT = Number(process.env.MAS_API_PORT ?? 8787)
 const SERVER_DIR = fileURLToPath(new URL('../../../server', import.meta.url))
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -150,7 +150,7 @@ test.describe('с сервером', () => {
     server = spawn(binary, [], {
       env: {
         ...process.env, MAS_ADDR: `127.0.0.1:${PORT}`, MAS_DB: join(dir, 'mas.db'), MAS_BACKUP_DIR: 'off',
-        MAS_ALLOWED_ORIGINS: 'http://localhost:5199', MAS_AUTH_DEV: '1',
+        MAS_ALLOWED_ORIGINS: `http://localhost:${process.env.MAS_WEB_PORT ?? 5199}`, MAS_AUTH_DEV: '1',
       },
       stdio: 'ignore',
     })
