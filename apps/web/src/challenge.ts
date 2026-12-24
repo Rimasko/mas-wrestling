@@ -24,22 +24,30 @@ const MS_MAX = 600_000
 /** Ссылка чужая: ключи вроде `toString` из прототипа не должны проходить. */
 const keyOf = <T extends object>(table: T, key: string): key is string & keyof T => Object.hasOwn(table, key)
 
+// Одной категории C мало: есть буквы-заполнители (U+3164), разделители строк и пустой знак Брайля (U+2800).
+const INVISIBLE = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/gu
+
 /** Невидимые и управляющие знаки долой, длина — по кодовым точкам, чтобы не разрезать знак пополам. */
 export function cleanName(raw: string): string {
-  return [...raw.replace(/\p{C}/gu, '').trim()].slice(0, NAME_MAX).join('').trim()
+  return [...raw.replace(INVISIBLE, '').trim()].slice(0, NAME_MAX).join('').trim()
 }
 
+/** Точку и скобку в конце ссылки мессенджеры отрезают как знак препинания — кодируем и их. */
+const encodeName = (name: string) =>
+  encodeURIComponent(name).replace(/[.!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+
 export function challengeHash(c: Challenge): string {
-  // Имя последним: в нём могут быть точки. Чистим и здесь: на половине суррогатной пары encodeURIComponent бросает.
+  // Имя последним. Чистим и здесь: на половине суррогатной пары encodeURIComponent бросает.
   return PREFIX + [FORMAT, c.me, c.opp, c.level, c.stage ?? '-', c.arena, c.seed, c.warnings.join(''), c.ms, c.version,
-    encodeURIComponent(cleanName(c.name))].join('.')
+    encodeName(cleanName(c.name))].join('.')
 }
 
 /** Всё, что не похоже на вызов, — `null`: игра откроется как обычно. Не бросает. */
 export function parseChallenge(hash: string): Challenge | null {
   if (!hash.startsWith(PREFIX)) return null
   const [format, me, opp, level, stage, arena, seed, warnings, ms, version, ...rest] = hash.slice(PREFIX.length).split('.')
-  if (format !== FORMAT || rest.length === 0) return null
+  // Части с именем может не быть: пустое имя оставляет в конце точку, а её отрезают. Обрезку выдаст отпечаток.
+  if (format !== FORMAT) return null
   if (!keyOf(FIGHTERS, me!) || !keyOf(FIGHTERS, opp!) || me === opp || FIGHTERS[me].division !== FIGHTERS[opp].division) return null
   if (!keyOf(LEVELS, level!) || (stage !== '-' && !keyOf(STAGE_MULT, stage!))) return null
   const place = ARENAS.find(([id]) => id === arena)?.[0]

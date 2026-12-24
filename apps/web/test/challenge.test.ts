@@ -12,7 +12,7 @@ describe('ссылка-вызов', () => {
   it('мусор не проходит', () => {
     const bad = (from: string, to: string) => challengeHash(C).replace(from, to)
     for (const hash of ['', '#room=abcdefghabcdefgh.men', '#vs=', '#vs=2.x', bad('keskil', 'никто'), bad('ivan', 'keskil'),
-      bad('ivan', 'tuyaara'), bad('normal', 'god'), bad('ysyakh', 'луна'), bad('14230', '0'), bad('14230', '1e9'), bad('.10.', '.19.'), bad('%D0', '%ZZ'),
+      bad('ivan', 'tuyaara'), bad('normal', 'god'), bad('ysyakh', 'луна'), bad('14230', '0'), bad('14230', '1e9'), bad('.10.', '.19.'), bad('.10.', '.20.'), bad('%D0', '%ZZ'),
       bad('keskil', 'toString'), bad('normal', 'toString'), bad('.-.', '.toString.'), bad('.-5.', '.2147483648.'), bad('14230', '600001'), bad('abcdef.', 'abcdeg.')]) {
       expect(parseChallenge(hash), hash).toBeNull()
     }
@@ -26,6 +26,24 @@ describe('ссылка-вызов', () => {
     const long = challengeHash({ ...C, name: '' }) + encodeURIComponent('я'.repeat(1000))
     expect(parseChallenge(long)?.name).toBe('я'.repeat(20))
     expect(parseChallenge(challengeHash({ ...C, name: 'a\ud800' }))?.name).toBe('a')
+  })
+  it('невидимые знаки не считаются именем', () => {
+    const invisible = '\u3164\u115f\uffa0\u2800\u2028\u2029\u034f\ufe0f\u200d'
+    expect(cleanName(invisible)).toBe('')
+    expect(cleanName(`${invisible}a${invisible}b${invisible}`)).toBe('ab')
+  })
+  it('мессенджер отрезал точку у пустого имени — вызов цел', () => {
+    const hash = challengeHash({ ...C, name: '' })
+    expect(hash.endsWith('.')).toBe(true)
+    expect(parseChallenge(hash.slice(0, -1))).toEqual({ ...C, name: '' })
+    expect(parseChallenge(hash.slice(0, -2))).toBeNull() // обрезанный отпечаток не проходит
+  })
+  it('ссылка с именем не кончается знаком препинания', () => {
+    for (const name of ['Айта.', 'Айта)', "a!'(*"]) {
+      const hash = challengeHash({ ...C, name })
+      expect(hash, name).not.toMatch(/[.!'()*]$/)
+      expect(parseChallenge(hash)?.name).toBe(name)
+    }
   })
   it('адрес с меткой', () => {
     expect(shareUrl('https://x.test/', C)).toBe(`https://x.test/?from=challenge${challengeHash(C)}`)
