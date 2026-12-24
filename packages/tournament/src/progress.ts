@@ -54,6 +54,16 @@ export interface FinishedTournament {
   roster?: FighterId[]
 }
 
+/**
+ * Записи, которых эта сборка не понимает: новый боец, новая причина конца схватки. Их оставила сборка новее —
+ * до отката или во второй вкладке. Не показываем и не отправляем, но сохраняем как были.
+ */
+export interface Unread {
+  finished: unknown[]
+  current: unknown
+  unlocked: string[]
+}
+
 export interface Progress {
   deviceId: string
   /** Стартовые и побеждённые. За кого можно играть, решает `playable`: побеждённых открывает аккаунт. */
@@ -62,6 +72,7 @@ export interface Progress {
   finished: FinishedTournament[]
   /** Аккаунт, в который уже переехали записи. */
   owner: string | null
+  unread: Unread
 }
 
 /** Подходит `localStorage`; `null` — хранилища нет, и игра идёт без него. */
@@ -71,7 +82,7 @@ export interface KeyValue {
 }
 
 export const newProgress = (deviceId: string): Progress =>
-  ({ deviceId, unlocked: [...START_UNLOCKED], current: null, finished: [], owner: null })
+  ({ deviceId, unlocked: [...START_UNLOCKED], current: null, finished: [], owner: null, unread: { finished: [], current: null, unlocked: [] } })
 
 /**
  * За кого можно играть. Победы гостя запоминаются, но бойцов открывает перенос прогресса в аккаунт.
@@ -91,57 +102,74 @@ const isDivision = (v: unknown): v is Division => oneOf(['men', 'women'], v)
 const isLevel = (v: unknown): v is Level => oneOf(['easy', 'normal', 'hard'], v)
 const list = <T>(v: unknown, parse: (x: unknown) => T | null): T[] =>
   Array.isArray(v) ? v.map(parse).filter((x): x is T => x !== null) : []
+/** Как `list`, но одна непонятая часть делает непонятым всё: без неё счёт и сетка стали бы другими. */
+const every = <T>(v: unknown, parse: (x: unknown) => T | null): T[] | null => {
+  const out = list(v, parse)
+  return Array.isArray(v) && out.length < v.length ? null : out
+}
+const parseFighter = (v: unknown): FighterId | null => (isFighter(v) ? v : null)
+
+// Незнакомые поля (`...v`) остаются: их мог добавить тот, кто новее.
 
 function parseBout(v: unknown): BoutRecord | null {
   if (!isObj(v) || !oneOf([0, 1, null] as const, v.winner) || !isNum(v.seconds)) return null
   if (!oneOf(END_REASONS, v.reason)) return null
   const w = Array.isArray(v.warnings) && isNum(v.warnings[0]) && isNum(v.warnings[1]) ? v.warnings : [0, 0]
-  return { winner: v.winner, reason: v.reason, seconds: v.seconds, warnings: [w[0], w[1]], ...(isNum(v.rules) && { rules: v.rules }) }
+  return {
+    ...v, winner: v.winner, reason: v.reason, seconds: v.seconds, warnings: [w[0], w[1]], rules: isNum(v.rules) ? v.rules : undefined,
+  }
 }
 
 function parseMatch(v: unknown): MatchRecord | null {
   if (!isObj(v) || !isText(v.id) || !oneOf([1, 2, 3] as const, v.stage) || !isFighter(v.opponent)) return null
   if (typeof v.won !== 'boolean' || !isNum(v.wins) || !isNum(v.losses) || !isNum(v.score)) return null
-  return {
-    id: v.id, stage: v.stage, opponent: v.opponent, won: v.won,
-    wins: v.wins, losses: v.losses, score: v.score, bouts: list(v.bouts, parseBout),
+  const bouts = every(v.bouts, parseBout)
+  return bouts && {
+    ...v, id: v.id, stage: v.stage, opponent: v.opponent, won: v.won,
+    wins: v.wins, losses: v.losses, score: v.score, bouts,
   }
 }
 
 function parseFinished(v: unknown): FinishedTournament | null {
   if (!isObj(v) || !isText(v.id) || !isDivision(v.division) || !isLevel(v.level) || !isFighter(v.fighter)) return null
   if (!oneOf([2, 4, 8] as const, v.size) || !isNum(v.score) || !isNum(v.finishedAt)) return null
-  return {
-    id: v.id, division: v.division, size: v.size, level: v.level, fighter: v.fighter,
+  const matches = every(v.matches, parseMatch)
+  const roster = every(v.roster, parseFighter)
+  return matches && roster && {
+    ...v, id: v.id, division: v.division, size: v.size, level: v.level, fighter: v.fighter,
     champion: v.champion === true, replayUsed: v.replayUsed === true,
-    score: v.score, finishedAt: v.finishedAt, matches: list(v.matches, parseMatch),
-    ...(isNum(v.seed) && { seed: v.seed }),
-    ...(Array.isArray(v.roster) && { roster: list(v.roster, (x) => (isFighter(x) ? x : null)) }),
+    score: v.score, finishedAt: v.finishedAt, matches,
+    seed: isNum(v.seed) ? v.seed : undefined, roster: Array.isArray(v.roster) ? roster : undefined,
   }
 }
 
 function parseCurrent(v: unknown): CurrentTournament | null {
   if (!isObj(v) || !isText(v.id) || !isDivision(v.division) || !isLevel(v.level) || !isFighter(v.fighter)) return null
   if (!isNum(v.seed) || !isNum(v.updatedAt)) return null
-  const roster = divisionRoster(v.division, list(v.roster, (x) => (isFighter(x) ? x : null)))
+  const [known, matches, bouts] = [every(v.roster, parseFighter), every(v.matches, parseMatch), every(v.bouts, parseBout)]
+  if (!known || !matches || !bouts) return null
+  const roster = divisionRoster(v.division, known)
   const size = bracketSize(roster.length)
   if (size === null || !roster.includes(v.fighter)) return null
-  const matches = list(v.matches, parseMatch)
   // Круг и переигровку считаем по поединкам, чтобы поля не могли разойтись.
   const wins = matches.filter((m) => m.won).length
   const losses = matches.length - wins
   const stage = firstStage(size) + wins
   if (losses > 1 || stage > 3) return null
-  const bouts = list(v.bouts, parseBout)
   return {
-    id: v.id, division: v.division, level: v.level, fighter: v.fighter, seed: v.seed, roster,
+    ...v, id: v.id, division: v.division, level: v.level, fighter: v.fighter, seed: v.seed, roster,
     stage: stage as StageNo, replayUsed: losses > 0, matches,
     bouts: replayMatch(bouts).over ? [] : bouts, updatedAt: v.updatedAt,
   }
 }
 
 const unlockedList = (...lists: unknown[]): FighterId[] =>
-  [...new Set([...START_UNLOCKED, ...lists.flatMap((l) => list(l, (x) => (isFighter(x) ? x : null)))])]
+  [...new Set([...START_UNLOCKED, ...lists.flatMap((l) => list(l, parseFighter))])]
+
+/** Похоже на турнир, только не нашей сборки. Остальное — мусор, его не храним. */
+const isTournament = (v: unknown): boolean => isObj(v) && isText(v.id) && isNum(v.score) && isNum(v.finishedAt)
+const isUnfinished = (v: unknown): boolean => isObj(v) && isText(v.id) && isNum(v.seed) && isNum(v.updatedAt)
+const isFighterLike = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9_-]{1,32}$/.test(v)
 
 export function parseProgress(raw: string | null, newId: () => string): Progress {
   let v: unknown
@@ -151,13 +179,27 @@ export function parseProgress(raw: string | null, newId: () => string): Progress
     v = null
   }
   if (!isObj(v)) return newProgress(newId())
+  const current = parseCurrent(v.current)
   return {
+    ...v,
     deviceId: isText(v.deviceId) ? v.deviceId : newId(),
     unlocked: unlockedList(v.unlocked),
-    current: parseCurrent(v.current),
+    current,
     finished: list(v.finished, parseFinished),
     owner: isText(v.owner) ? v.owner : null,
+    unread: {
+      finished: list(v.finished, (t) => (isTournament(t) && !parseFinished(t) ? t : null)),
+      current: !current && isUnfinished(v.current) ? v.current : null,
+      unlocked: list(v.unlocked, (id) => (isFighterLike(id) && !isFighter(id) ? id : null)),
+    },
   }
+}
+
+/** Что лежит в хранилище: непонятые записи возвращаются на свои места, и новая сборка их прочтёт. */
+export function serialize({ unread, ...p }: Progress): string {
+  return JSON.stringify({
+    ...p, unlocked: [...p.unlocked, ...unread.unlocked], current: p.current ?? unread.current, finished: [...p.finished, ...unread.finished],
+  })
 }
 
 export function loadProgress(storage: KeyValue | null, newId: () => string): Progress {
@@ -172,7 +214,7 @@ export function loadProgress(storage: KeyValue | null, newId: () => string): Pro
 
 export function saveProgress(storage: KeyValue | null, p: Progress): void {
   try {
-    storage?.setItem(PROGRESS_KEY, JSON.stringify(p))
+    storage?.setItem(PROGRESS_KEY, serialize(p))
   } catch {
     // Нет места или запрещено: прогресс проживёт до закрытия вкладки.
   }
@@ -202,6 +244,7 @@ export function startTournament(p: Progress, o: StartOptions): Progress | null {
       id: o.id, division: o.division, level: o.level, fighter: o.fighter, seed: o.seed >>> 0, roster,
       stage: firstStage(size), replayUsed: false, matches: [], bouts: [], updatedAt: o.now,
     },
+    unread: { ...p.unread, current: null },
   }
 }
 
@@ -319,11 +362,12 @@ export function syncRequest(p: Progress, accountId: string): SyncRequest | null 
 /** Слияние с ответом сервера. `p` — прогресс на момент ответа: пока шёл запрос, могли играть дальше. */
 export function applySync(p: Progress, response: SyncResponse, accountId: string): Progress {
   if (p.owner !== null && p.owner !== accountId) return p
-  let current = p.current
+  let { current, unread } = p
   const server = parseCurrent(response.current)
   // Турнир, который здесь уже закончен, не воскрешаем.
   if (server && !p.finished.some((t) => t.id === server.id) && (!current || server.updatedAt > current.updatedAt)) {
     current = server
+    unread = { ...unread, current: null }
   }
-  return { ...p, unlocked: unlockedList(p.unlocked, response.unlocked), current, owner: accountId }
+  return { ...p, unlocked: unlockedList(p.unlocked, response.unlocked), current, owner: accountId, unread }
 }

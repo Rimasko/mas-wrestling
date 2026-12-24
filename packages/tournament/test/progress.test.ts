@@ -3,7 +3,7 @@ import type { FighterId } from 'bout'
 import { describe, expect, it } from 'vitest'
 import {
   applySync, bestBoard, loadProgress, localRows, myBoard, newProgress, nextBout, parseProgress, playable, PROGRESS_KEY,
-  recordTournamentBout, saveProgress, startTournament, syncRequest, winnersBoard,
+  recordTournamentBout, saveProgress, serialize, startTournament, syncRequest, winnersBoard,
 } from '../src/index.ts'
 import type { BoutRecord, BoardRow, KeyValue, Progress } from '../src/index.ts'
 
@@ -120,7 +120,60 @@ describe('хранилище', () => {
       deviceId: 7, unlocked: ['keskil', 'kto', 3, 'keskil'], owner: {},
       current: { ...start().current, roster: ['x'] }, finished: [null, { id: 'y' }, good],
     }), newId)
-    expect(p).toEqual({ ...newProgress('device'), unlocked: ['ayaal', 'aisen', 'tuyaara', 'keskil'], finished: [good] })
+    expect(p).toEqual({
+      ...newProgress('device'), unlocked: ['ayaal', 'aisen', 'tuyaara', 'keskil'], finished: [good],
+      // Похоже на запись сборки новее — не выбрасываем.
+      unread: { finished: [], current: { ...start().current, roster: ['x'] }, unlocked: ['kto'] },
+    })
+  })
+
+  it('записи новой сборки переживают запуск старой', () => {
+    const raw = JSON.parse(serialize(play(start(['ayaal', 'dyuluur']), win, win)))
+    raw.finished[0].season = 2
+    raw.finished[0].matches[0].bouts[0].throws = 1
+    raw.finished.push({ ...raw.finished[0], id: 'future', fighter: 'timir' })
+    raw.unlocked.push('timir')
+    raw.current = { ...start().current, id: 'next', roster: ['ayaal', 'timir'] }
+    raw.theme = 'снег'
+    const p = parseProgress(JSON.stringify(raw), newId)
+    expect(p.finished).toHaveLength(1)
+    expect(p.current).toBeNull()
+    expect(syncRequest(p, 'u1')).toMatchObject({ current: null, tournaments: [{ id: 't1' }] })
+    const saved = JSON.parse(serialize(p))
+    expect(saved.finished).toEqual(raw.finished)
+    expect(saved.current).toEqual(raw.current)
+    expect(saved.unlocked).toEqual(expect.arrayContaining(['timir', 'dyuluur']))
+    expect(saved.theme).toBe('снег')
+    expect(saved).not.toHaveProperty('unread')
+  })
+
+  it('непонятое внутри турнира откладывает его целиком, а не теряет схватку', () => {
+    const [done] = play(start(['ayaal', 'dyuluur']), win, win).finished
+    const change = (edit: (t: any) => void) => {
+      const t = structuredClone(done)
+      edit(t)
+      return t
+    }
+    for (const future of [
+      change((t) => { t.matches[0].bouts[0].reason = 'slept' }),
+      change((t) => { t.matches[0].opponent = 'timir' }),
+      change((t) => { t.roster.push('timir') }),
+    ]) {
+      const p = parseProgress(JSON.stringify({ ...newProgress('d'), finished: [future] }), newId)
+      expect(p.finished).toEqual([])
+      expect(p.unread.finished).toEqual([future])
+    }
+    // Так же с незаконченным: выкинутая схватка сдвинула бы счёт.
+    const current = { ...play(start(), win).current!, bouts: [{ ...win, reason: 'slept' }] }
+    expect(parseProgress(JSON.stringify({ ...newProgress('d'), current }), newId)).toMatchObject({ current: null, unread: { current } })
+  })
+
+  it('новый турнир и турнир с сервера заменяют непонятый незаконченный', () => {
+    const p = { ...newProgress('d'), unread: { finished: [], current: { id: 'future' }, unlocked: [] } }
+    expect(start(SIX, p).unread.current).toBeNull()
+    const server = { accepted: [], skipped: [], unlocked: [], current: start().current }
+    expect(applySync(p, server, 'u1').unread.current).toBeNull()
+    expect(applySync(p, { ...server, current: null }, 'u1').unread.current).toEqual({ id: 'future' })
   })
 
   it('круг считается по поединкам, а не по полю', () => {
