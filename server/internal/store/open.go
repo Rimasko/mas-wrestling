@@ -6,19 +6,14 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
-	_ "embed"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	_ "modernc.org/sqlite"
 	_ "turso.tech/database/tursogo"
 )
-
-//go:embed schema.sql
-var schema string
 
 // Drivers — допустимые значения настройки и они же имена драйверов database/sql.
 var Drivers = []string{"turso", "sqlite"}
@@ -53,7 +48,7 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	return conn, nil
 }
 
-// Open открывает файл базы выбранным драйвером и создаёт недостающие таблицы.
+// Open открывает файл базы выбранным драйвером и доводит его таблицы до нынешней версии.
 func Open(ctx context.Context, driverName, path string) (*Store, error) {
 	if driverName != "turso" && driverName != "sqlite" {
 		return nil, fmt.Errorf("неизвестный драйвер базы %q: нужен turso или sqlite", driverName)
@@ -71,14 +66,9 @@ func Open(ctx context.Context, driverName, path string) (*Store, error) {
 	db := sql.OpenDB(connector{drv: drv, dsn: path})
 	// Одно соединение: нагрузка мала, зато записи не спорят за блокировку.
 	db.SetMaxOpenConns(1)
-	for _, q := range strings.Split(schema, ";") {
-		if strings.TrimSpace(q) == "" {
-			continue
-		}
-		if _, err := db.ExecContext(ctx, q); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("схема: %w", err)
-		}
+	if err := migrate(ctx, db, migrations); err != nil {
+		db.Close()
+		return nil, err
 	}
 	return &Store{db: db}, nil
 }
