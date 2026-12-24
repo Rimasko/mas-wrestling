@@ -1,0 +1,81 @@
+import { FIGHTERS, LEVELS, STAGE_MULT } from 'bout'
+import type { FighterId, Level, Side, Stage } from 'bout'
+// Именно types.ts, а не arenas/index.ts и не ui/prefs.ts: те тянут three.js. Поэтому и уровни берём из `bout`.
+import { ARENAS } from './scene/arenas/types.ts'
+import type { ArenaId } from './scene/arenas/types.ts'
+
+/** Что нужно, чтобы повторить схватку, и за сколько её выиграли. */
+export interface BoutRecord { seed: number; warnings: [number, number]; ms: number }
+
+export interface Challenge extends BoutRecord {
+  me: FighterId; opp: FighterId; level: Level; stage: Stage | null; arena: ArenaId
+  /** Отпечаток правил боя: при другом время несравнимо. */
+  version: string
+  name: string
+}
+
+export type Verdict = 'faster' | 'same' | 'slower' | 'lost' | 'draw' | 'incomparable'
+
+const FORMAT = '1'
+const PREFIX = '#vs='
+const NAME_MAX = 20
+const MS_MAX = 600_000
+
+/** Ссылка чужая: ключи вроде `toString` из прототипа не должны проходить. */
+const keyOf = <T extends object>(table: T, key: string): key is string & keyof T => Object.hasOwn(table, key)
+
+/** Невидимые и управляющие знаки долой, длина — по кодовым точкам, чтобы не разрезать знак пополам. */
+export function cleanName(raw: string): string {
+  return [...raw.replace(/\p{C}/gu, '').trim()].slice(0, NAME_MAX).join('').trim()
+}
+
+export function challengeHash(c: Challenge): string {
+  // Имя последним: в нём могут быть точки. Чистим и здесь: на половине суррогатной пары encodeURIComponent бросает.
+  return PREFIX + [FORMAT, c.me, c.opp, c.level, c.stage ?? '-', c.arena, c.seed, c.warnings.join(''), c.ms, c.version,
+    encodeURIComponent(cleanName(c.name))].join('.')
+}
+
+/** Всё, что не похоже на вызов, — `null`: игра откроется как обычно. Не бросает. */
+export function parseChallenge(hash: string): Challenge | null {
+  if (!hash.startsWith(PREFIX)) return null
+  const [format, me, opp, level, stage, arena, seed, warnings, ms, version, ...rest] = hash.slice(PREFIX.length).split('.')
+  if (format !== FORMAT || rest.length === 0) return null
+  if (!keyOf(FIGHTERS, me!) || !keyOf(FIGHTERS, opp!) || me === opp || FIGHTERS[me].division !== FIGHTERS[opp].division) return null
+  if (!keyOf(LEVELS, level!) || (stage !== '-' && !keyOf(STAGE_MULT, stage!))) return null
+  const place = ARENAS.find(([id]) => id === arena)?.[0]
+  if (!place) return null
+  if (!/^(0|-?[1-9]\d{0,9})$/.test(seed!) || (Number(seed) | 0) !== Number(seed)) return null
+  if (!/^[01]{2}$/.test(warnings!) || !/^[1-9]\d{0,5}$/.test(ms!) || Number(ms) > MS_MAX) return null
+  if (!/^[0-9a-f]{16}$/.test(version!)) return null
+  let name: string
+  try { name = decodeURIComponent(rest.join('.')) } catch { return null }
+  return {
+    me, opp, level, stage: stage === '-' ? null : stage as Stage, arena: place,
+    seed: Number(seed), warnings: [Number(warnings![0]), Number(warnings![1])], ms: Number(ms),
+    version: version!, name: cleanName(name),
+  }
+}
+
+/** Всё о вызове — в хэше: он не уходит на сервер. В запросе только метка, откуда пришли. */
+export function shareUrl(base: string, c: Challenge | null): string {
+  return c ? `${base}?from=challenge${challengeHash(c)}` : `${base}?from=share`
+}
+
+export function bestBout(wins: readonly BoutRecord[]): BoutRecord | null {
+  return wins.reduce<BoutRecord | null>((best, w) => (best && best.ms <= w.ms ? best : w), null)
+}
+
+const tenths = (ms: number) => Math.round(ms / 100)
+
+export function seconds(ms: number): string {
+  return (tenths(ms) / 10).toFixed(1).replace('.', ',')
+}
+
+/** Сравниваем то, что видно на экране, — десятые доли секунды. */
+export function verdict(c: Challenge, winner: Side | null, ms: number, version: string): Verdict {
+  if (winner === null) return 'draw'
+  if (winner !== 0) return 'lost'
+  if (version !== c.version) return 'incomparable'
+  const diff = tenths(ms) - tenths(c.ms)
+  return diff < 0 ? 'faster' : diff > 0 ? 'slower' : 'same'
+}

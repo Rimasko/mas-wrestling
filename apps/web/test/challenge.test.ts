@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import { bestBout, challengeHash, cleanName, parseChallenge, seconds, shareUrl, verdict } from '../src/challenge.ts'
+import type { Challenge } from '../src/challenge.ts'
+
+const C: Challenge = { me: 'keskil', opp: 'ivan', level: 'normal', stage: null, arena: 'ysyakh', seed: -5, warnings: [1, 0], ms: 14230, version: '0123456789abcdef', name: 'Айта.л' }
+
+describe('ссылка-вызов', () => {
+  it('ссылка разбирается обратно', () => {
+    expect(parseChallenge(challengeHash(C))).toEqual(C)
+    expect(parseChallenge(challengeHash({ ...C, stage: 'final', name: '' }))).toEqual({ ...C, stage: 'final', name: '' })
+  })
+  it('мусор не проходит', () => {
+    const bad = (from: string, to: string) => challengeHash(C).replace(from, to)
+    for (const hash of ['', '#room=abcdefghabcdefgh.men', '#vs=', '#vs=2.x', bad('keskil', 'никто'), bad('ivan', 'keskil'),
+      bad('ivan', 'tuyaara'), bad('normal', 'god'), bad('ysyakh', 'луна'), bad('14230', '0'), bad('14230', '1e9'), bad('.10.', '.19.'), bad('%D0', '%ZZ'),
+      bad('keskil', 'toString'), bad('normal', 'toString'), bad('.-.', '.toString.'), bad('.-5.', '.2147483648.'), bad('14230', '600001'), bad('abcdef.', 'abcdeg.')]) {
+      expect(parseChallenge(hash), hash).toBeNull()
+    }
+  })
+  it('имя чистится и режется', () => {
+    expect(cleanName('  a\u0007\u202eb  ')).toBe('ab')
+    expect([...cleanName('я'.repeat(1000))]).toHaveLength(20)
+    expect(cleanName('<b>')).toBe('<b>') // текст, React экранирует
+  })
+  it('чужое длинное имя из ссылки режется, а половина суррогата не роняет сборку', () => {
+    const long = challengeHash({ ...C, name: '' }) + encodeURIComponent('я'.repeat(1000))
+    expect(parseChallenge(long)?.name).toBe('я'.repeat(20))
+    expect(parseChallenge(challengeHash({ ...C, name: 'a\ud800' }))?.name).toBe('a')
+  })
+  it('адрес с меткой', () => {
+    expect(shareUrl('https://x.test/', C)).toBe(`https://x.test/?from=challenge${challengeHash(C)}`)
+    expect(shareUrl('https://x.test/', null)).toBe('https://x.test/?from=share')
+  })
+  it('лучшая — самая короткая', () => {
+    const win = (ms: number) => ({ seed: ms, warnings: [0, 0] as [number, number], ms })
+    expect(bestBout([win(20000), win(9000)])).toEqual(win(9000))
+    expect(bestBout([])).toBeNull()
+  })
+  it('итог вызова', () => {
+    const v = C.version
+    expect([verdict(C, 0, 12000, v), verdict(C, 0, 14249, v), verdict(C, 0, 16000, v), verdict(C, 1, 5000, v), verdict(C, null, 60000, v), verdict(C, 0, 1000, 'f'.repeat(16))])
+      .toEqual(['faster', 'same', 'slower', 'lost', 'draw', 'incomparable'])
+    expect(seconds(14230)).toBe('14,2')
+  })
+})
