@@ -3,15 +3,14 @@ import { createMatch, FIGHTER_IDS, FIGHTERS, RULES } from 'bout'
 import type { FighterId, Level } from 'bout'
 import { bracket, CHAMPION, nextBout, STAGE_ARENA, STAGES, playable } from 'tournament'
 import type { Account } from '../account.ts'
-import { ApiError, createRoom } from '../api.ts'
 import type { Career } from '../career.ts'
 import { challengeLabel, parseChallenge, verdict } from '../challenge.ts'
 import type { Challenge } from '../challenge.ts'
 import { counter } from '../counter.ts'
 import type { Fight, Game } from '../game.ts'
 import { bindKeyboard } from '../input/keyboard.ts'
-import { connectRoom, parseRoomHash, roomHash } from '../net/online.ts'
-import type { Invite, OnlineRoom } from '../net/online.ts'
+import { parseRoomHash, roomHash } from '../net/online.ts'
+import type { OnlineRoom } from '../net/online.ts'
 import { ARENAS } from '../scene/arenas/index.ts'
 import type { ArenaId } from '../scene/arenas/index.ts'
 import { hasModel } from '../scene/roster.ts'
@@ -46,15 +45,13 @@ import { TournamentSelect } from './screens/TournamentSelect.tsx'
 import { Versus } from './screens/Versus.tsx'
 import { cupTitle, points, STAGE_NAMES } from './text.ts'
 import { useInterrupts } from './useInterrupts.ts'
+import { clearHash, useRoom } from './useRoom.ts'
 import { useStage } from './useStage.ts'
 
 /** Страницы меню; бой, пауза и итог идут от состояния игры. */
 type Page = 'splash' | 'menu' | 'settings' | 'select' | 'tournament' | 'bracket' | 'award' | 'board' | 'online' | 'login' | 'privacy'
 
 const WITH_MODEL = FIGHTER_IDS.filter(hasModel)
-
-/** Без комнаты подписываться не на что. */
-const NO_ROOM = () => () => {}
 
 /** Что стоит между меню и боем: справка перед самым первым боем, потом «против». */
 interface Intro {
@@ -92,17 +89,12 @@ export function App({ game, career, account, resumed }: {
   const [sound, setSound] = useState(savedSound)
   const { held } = useInterrupts(game)
   const { config, me, notice: accountNotice } = useSyncExternalStore(account.subscribe, account.getSnapshot)
-  const [invite, setInvite] = useState<Invite | null>(() => parseRoomHash(location.hash))
-  const [room, setRoom] = useState(resumed)
   /** Вызов из ссылки: ждёт на заставке, идёт или показан на итоге. */
   const [challenge, setChallenge] = useState(() => parseChallenge(location.hash))
-  const online = useSyncExternalStore(room?.subscribe ?? NO_ROOM, () => room?.getSnapshot() ?? null)
   const [name, setName] = useState(savedName)
   const [openRoom, setOpenRoom] = useState(savedOpen)
-  /** Код своей открытой комнаты. */
-  const [hosted, setHosted] = useState<string | null>(null)
-  const [roomError, setRoomError] = useState<string | null>(null)
-  const [entering, setEntering] = useState(false)
+  const net = useRoom(game, { resumed, name: me?.nickname ?? name, open: openRoom })
+  const { room, online, invite } = net
   /** Откуда пришли на вход и «что мы храним» — туда и возвращаемся. */
   const [back, setBack] = useState<Page>('menu')
   const loginDeclined = useRef(false)
@@ -137,51 +129,18 @@ export function App({ game, career, account, resumed }: {
     return `Боец побеждён: ${name}. ${canLogin ? 'Войди, чтобы открыть.' : 'Откроется, когда появится вход.'}`
   }
 
-  const clearHash = () => history.replaceState(null, '', location.pathname + location.search)
   /** Вышли из вызова: перезагрузка не должна начинать его снова. Другую, вставленную тем временем ссылку не трогаем. */
   const dropChallenge = () => {
     setChallenge(null)
     if (challenge && JSON.stringify(parseChallenge(location.hash)) === JSON.stringify(challenge)) clearHash()
   }
-  const joinRoom = (target: Invite, fighter: FighterId) => {
-    history.replaceState(null, '', roomHash(target))
-    setInvite(target)
-    setRoom(connectRoom(game, target.room, fighter, me?.nickname ?? name))
-  }
-  const enterRoom = async (fighter: FighterId, target = invite) => {
-    setRoomError(null)
-    if (target) return joinRoom(target, fighter)
-    setEntering(true)
-    try {
-      const code = await createRoom(openRoom)
-      setHosted(openRoom ? code : null)
-      joinRoom({ room: code, division: FIGHTERS[fighter].division }, fighter)
-    } catch (error) {
-      setRoomError(error instanceof ApiError ? error.code : 'lost')
-    }
-    setEntering(false)
-  }
   const chooseName = (value: string) => { setName(value); save('name', value) }
   const chooseOpen = (open: boolean) => { setOpenRoom(open); save('room', open ? 'open' : 'link') }
   /** Из комнаты или сетевого боя в меню или к списку комнат. */
   const leaveRoom = (to: Page = 'menu') => {
-    if (game.getSnapshot().screen !== 'menu') game.toMenu()
-    room?.leave()
-    setRoom(null)
-    setInvite(null)
-    setRoomError(null)
-    clearHash()
+    net.leave()
     setPage(to)
   }
-  // Отказ по группе или занятой комнате не должен запирать: возвращаемся к выбору бойца.
-  useEffect(() => {
-    if (online?.error !== 'fighter' || !room) return
-    room.leave()
-    setRoom(null)
-    setRoomError('fighter')
-  }, [online?.error])
-
-  useEffect(() => { if (online?.desync) counter.desynced() }, [online?.desync])
 
   /** Вызов ведёт мимо меню сразу в бой. Боец — тот, что в ссылке, даже если он ещё не открыт. */
   const accept = (c: Challenge) => {
@@ -200,9 +159,7 @@ export function App({ game, career, account, resumed }: {
     if (game.getSnapshot().screen !== 'menu') return
     const vs = parseChallenge(location.hash)
     if (vs) {
-      room?.leave()
-      setRoom(null)
-      setInvite(null)
+      net.drop()
       setChallenge(vs)
       if (page !== 'splash') accept(vs)
       return
@@ -213,7 +170,7 @@ export function App({ game, career, account, resumed }: {
       setChallenge(null)
       setIntro(null)
     }
-    setInvite(next)
+    net.accept(next)
     setPage((p) => (p === 'splash' ? p : 'online'))
   }
   useEffect(() => {
@@ -481,14 +438,14 @@ export function App({ game, career, account, resumed }: {
       {inMenu && !intro && page === 'settings' && <Settings {...settings} account={accountBox} onErase={erase} onBack={() => setPage('menu')} />}
       {inMenu && !intro && page === 'online' && (room && online ? (
         <OnlineRoomScreen
-          link={location.origin + location.pathname + roomHash(invite!)} state={online} open={hosted === invite!.room}
+          link={location.origin + location.pathname + roomHash(invite!)} state={online} open={net.hosted === invite!.room}
           onReady={() => room.ready()} onLeave={() => leaveRoom('online')}
         />
       ) : (
         <OnlineSelect
-          key={invite?.room ?? ''} invite={invite} preferred={pair[0]} unlocked={unlocked} beaten={beaten} error={roomError} busy={entering}
+          key={invite?.room ?? ''} invite={invite} preferred={pair[0]} unlocked={unlocked} beaten={beaten} error={net.error} busy={net.busy}
           open={openRoom} setOpen={chooseOpen} name={me?.nickname ?? name} setName={me ? undefined : chooseName}
-          onStart={(fighter, target) => void enterRoom(fighter, target)} onBack={() => leaveRoom()}
+          onStart={(fighter, target) => void net.enter(fighter, target)} onBack={() => leaveRoom()}
         />
       ))}
       {inMenu && !intro && page === 'login' && config && (
