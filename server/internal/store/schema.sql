@@ -53,3 +53,11 @@ CREATE TABLE IF NOT EXISTS progress (
   current    TEXT,
   updated_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS counters (
+  cohort TEXT NOT NULL,  -- дата первого визита, ГГГГ-ММ-ДД
+  tag    TEXT NOT NULL,  -- метка ссылки или пусто
+  event  TEXT NOT NULL,
+  n      INTEGER NOT NULL,
+  PRIMARY KEY (cohort, tag, event)
+);

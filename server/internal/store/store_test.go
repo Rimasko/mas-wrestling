@@ -332,3 +332,48 @@ func TestUnknownDriver(t *testing.T) {
 		t.Fatal("ждали ошибку")
 	}
 }
+
+func TestCounters(t *testing.T) {
+	each(t, func(t *testing.T, _ string, s *Store) {
+		ctx := context.Background()
+		for range 2 {
+			if err := s.Count(ctx, "2026-12-24", "reel", []string{"open", "loaded"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.Count(ctx, "2026-12-01", "", []string{"open"}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Counters(ctx, "2026-12-20")
+		want := []CounterRow{{"2026-12-24", "reel", "loaded", 2}, {"2026-12-24", "reel", "open", 2}}
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatal(got, err)
+		}
+	})
+}
+
+func TestCounterTagsAreBounded(t *testing.T) {
+	each(t, func(t *testing.T, _ string, s *Store) {
+		ctx := context.Background()
+		for i := range MaxTags + 2 {
+			if err := s.Count(ctx, "2026-12-24", fmt.Sprintf("t%d", i), []string{"open"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows, _ := s.Counters(ctx, "2026-12-24")
+		tags := map[string]int{}
+		for _, r := range rows {
+			tags[r.Tag] += r.N
+		}
+		if len(tags) != MaxTags+1 || tags["other"] != 2 {
+			t.Fatal(len(tags), tags["other"])
+		}
+		// Знакомая метка и пустая проходят и после заполнения.
+		s.Count(ctx, "2026-12-24", "t0", []string{"loaded"})
+		s.Count(ctx, "2026-12-24", "", []string{"open"})
+		rows, _ = s.Counters(ctx, "2026-12-24")
+		if !slices.Contains(rows, CounterRow{"2026-12-24", "t0", "loaded", 1}) || !slices.Contains(rows, CounterRow{"2026-12-24", "", "open", 1}) {
+			t.Fatal(rows)
+		}
+	})
+}
