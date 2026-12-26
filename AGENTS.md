@@ -44,7 +44,7 @@ Playwright сам поднимает Vite на порту 5199, но берёт 
 
 ### Какие проверки запускать
 
-При отправке в `main` и в pull request GitHub сам гоняет типы, тесты, сборку и `go test -race` (`.github/workflows/check.yml`), e2e — нет.
+При отправке в `main` и в pull request GitHub сам гоняет типы, тесты, сборку и `go test -race` (`.github/workflows/tests.yml`), e2e — нет.
 
 Полный прогон долгий, особенно e2e, поэтому по умолчанию проверяй только то, что менял:
 
